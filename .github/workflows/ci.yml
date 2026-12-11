@@ -43,6 +43,14 @@ jobs:
         run: npm run build
         working-directory: client
 
+      - name: Test lessons and grading
+        run: npm test
+
+      - name: Test signed-in practice and account progress
+        env:
+          VISUALDSA_TEST_MONGO_URI: mongodb://127.0.0.1:27017
+        run: node --test server/test/accountProgress.test.js
+
       - name: Start backend and verify health
         env:
           PORT: 5000

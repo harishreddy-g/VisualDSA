@@ -1,313 +1,231 @@
-import vm from 'vm';
-import { spawnSync } from 'child_process';
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
+import { validParentheses } from '../../../shared/validParentheses.mjs';
+import { twoSum } from '../../../shared/twoSum.mjs';
+import { validPalindrome } from '../../../shared/validPalindrome.mjs';
+import { algorithmExercises } from '../../../shared/algorithmExercises.mjs';
+import { stackExercises } from '../../../shared/stackExercises.mjs';
+import { foundationExercises } from '../../../shared/foundationExercises.mjs';
+import { getPracticeStarters } from '../../../shared/practice/starters.mjs';
+import { expandedPractice, practiceCasesFromArguments } from '../../../shared/practice/catalog.mjs';
+import { expandedGradingCases } from './expandedGradingCases.js';
 
-const compareOutput = (actual, expected) => JSON.stringify(actual) === JSON.stringify(expected);
-
-const hasCommand = (command) => {
-  const result = spawnSync(process.platform === 'win32' ? 'where' : 'which', [command], {
-    encoding: 'utf8',
-    timeout: 3000,
-  });
-
-  return !result.error && result.status === 0;
+const runtimes = {
+  JavaScript: { name: 'javascript', versionKey: 'PISTON_JAVASCRIPT_VERSION', filename: 'main.js' },
+  Python: { name: 'python', versionKey: 'PISTON_PYTHON_VERSION', filename: 'main.py' },
 };
 
-const runCommand = (command, args, input = '') => spawnSync(command, args, {
-  encoding: 'utf8',
-  input,
-  timeout: 8000,
+const bracketGradingCases = [
+  ...validParentheses.publicCases,
+  { input: { s: '}' }, expected: false },
+  { input: { s: '{[}' }, expected: false },
+  { input: { s: '[({})][][' }, expected: false },
+  { input: { s: '[{}]({}[])' }, expected: true },
+  { input: { s: '['.repeat(4999) + ']'.repeat(4999) + '{}' }, expected: true },
+  { input: { s: '['.repeat(5000) + ']'.repeat(4999) + ')' }, expected: false },
+];
+
+const twoSumGradingCases = [
+  ...twoSum.publicCases,
+  { input: { nums: [-7, 6, 4, -2], target: -1 }, expected: [0, 1] },
+  { input: { nums: [19, -4, 0, -4], target: -8 }, expected: [1, 3] },
+  { input: { nums: [1_000_000_000, -1_000_000_000, 12], target: -999_999_988 }, expected: [1, 2] },
+  { input: { nums: [...Array(9997).fill(22), 3, -1, -10], target: -11 }, expected: [9998, 9999] },
+];
+
+const palindromeGradingCases = [
+  ...validPalindrome.publicCases,
+  { input: { s: '9.,A9' }, expected: true },
+  { input: { s: 'a7, 8A' }, expected: false },
+  { input: { s: '1b' }, expected: false },
+  { input: { s: '~!?--' }, expected: true },
+  { input: { s: 'z'.repeat(3998) + 'Aa' + 'Z'.repeat(3998) }, expected: true },
+  { input: { s: 'b'.repeat(3998) + '6,7' + 'B'.repeat(3998) }, expected: false },
+];
+
+const extraGradingCases = {
+  'valid-anagram': [
+    { input: { s: 'abbcc', t: 'bcbac' }, expected: true },
+    { input: { s: 'aacc', t: 'ccac' }, expected: false },
+    { input: { s: 'b', t: 'bb' }, expected: false },
+  ],
+  'contains-duplicate': [
+    { input: { nums: [0] }, expected: false },
+    { input: { nums: [-5, 0, -2, -5] }, expected: true },
+    { input: { nums: [-1_000_000_000, 0, 1_000_000_000] }, expected: false },
+  ],
+  'best-time-to-buy-and-sell-stock': [
+    { input: { prices: [2, 4, 1] }, expected: 2 },
+    { input: { prices: [8, 2, 4, 0, 5] }, expected: 5 },
+    { input: { prices: [5] }, expected: 0 },
+  ],
+  'binary-search': [
+    { input: { nums: [-9, -4, 0, 2, 6, 11], target: -9 }, expected: 0 },
+    { input: { nums: [3, 5, 7, 11], target: 11 }, expected: 3 },
+    { input: { nums: [0], target: -1 }, expected: -1 },
+    { input: { nums: [0], target: 0 }, expected: 0 },
+    { input: { nums: [-8, 0, 2, 9], target: 1 }, expected: -1 },
+  ],
+  'linear-search': [{ input: { nums: [], target: 4 }, expected: -1 }, { input: { nums: [9, -5, 7, -5], target: -5 }, expected: 1 }],
+  'sort-an-array': [{ input: { nums: [] }, expected: [] }, { input: { nums: [8, 5, 4, -3, -6, -7, -7] }, expected: [-7, -7, -6, -3, 4, 5, 8] }],
+  'merge-two-sorted-lists': [{ input: { list1: [-5, 0, 5], list2: [-5, 3, 5, 10] }, expected: [-5, -5, 0, 3, 5, 5, 10] }, { input: { list1: [], list2: [] }, expected: [] }],
+  'queue-commands': [{ input: { commands: [['enqueue', 1], ['enqueue', 2], ['dequeue'], ['enqueue', 0], ['peek'], ['dequeue'], ['dequeue'], ['dequeue']] }, expected: [1, 2, 2, 0, null] }],
+  'number-of-islands': [{ input: { grid: [['1', '0', '1'], ['0', '1', '0']] }, expected: 3 }, { input: { grid: [['1', '1', '1', '1']] }, expected: 1 }],
+  'invert-binary-tree': [{ input: { root: [8, null, 6, 2, null, 4] }, expected: [8, 6, null, null, 2, null, 4] }, { input: { root: [] }, expected: [] }],
+  'trie-queries': [{ input: { commands: [['insert', 'go'], ['insert', 'gone'], ['search', 'gon'], ['search', 'gone'], ['startsWith', 'gone'], ['startsWith', 'goner'], ['insert', 'go'], ['search', 'go']] }, expected: [false, true, true, false, true] }],
+  'stack-commands': [{ input: { commands: [['push', 5], ['push', 0], ['peek'], ['pop'], ['push', -3], ['pop'], ['pop'], ['pop']] }, expected: [0, 0, -3, 5, null] }],
+  'minimum-bracket-insertions': [{ input: { s: ')()((' }, expected: 3 }, { input: { s: '())(()' }, expected: 2 }],
+};
+
+const curatedProblems = new Map([
+  [validParentheses.slug, { definition: validParentheses, gradingCases: bracketGradingCases }],
+  [twoSum.slug, { definition: twoSum, gradingCases: twoSumGradingCases }],
+  [validPalindrome.slug, { definition: validPalindrome, gradingCases: palindromeGradingCases }],
+  ...[...algorithmExercises, ...foundationExercises].map((definition) => [definition.slug, {
+    definition,
+    gradingCases: [...definition.publicCases, ...extraGradingCases[definition.slug]],
+  }]),
+  ...stackExercises.map(({ testCases, ...problem }) => [problem.slug, {
+    definition: { ...problem, publicCases: testCases.slice(0, problem.sampleCount) },
+    gradingCases: [...testCases, ...extraGradingCases[problem.slug]],
+  }]),
+  ...expandedPractice.map((definition) => [definition.slug, {
+    definition,
+    gradingCases: [...definition.publicCases, ...practiceCasesFromArguments(definition.parameters, expandedGradingCases[definition.slug])],
+  }]),
+]);
+
+export function getCuratedProblem(slug) {
+  return curatedProblems.get(slug)?.definition;
+}
+
+const verdictMessages = {
+  Accepted: 'Every test passed.',
+  'Wrong Answer': 'Your solution returned a different result for at least one test.',
+  'Compile Error': 'Check the syntax of your solution.',
+  'Runtime Error': 'Your solution could not finish normally.',
+  'Time Limit Exceeded': 'Your solution exceeded the execution time limit.',
+  'Runner Unavailable': 'The online judge is unavailable. Try again or practice in the browser.',
+};
+
+let activeRuns = 0;
+const maxConcurrentRuns = 4;
+
+export function getRunnerLanguages(problem) {
+  if (!process.env.PISTON_EXECUTE_URL) return [];
+  const definition = getCuratedProblem(problem.slug) || problem;
+  const starters = getPracticeStarters(definition);
+  return Object.keys(runtimes).filter((language) => process.env[runtimes[language].versionKey]
+    && starters[language]);
+}
+
+export function validSubmissionCode(code) {
+  return typeof code === 'string' && code.trim().length > 0 && code.length <= 25000;
+}
+
+function verdict(status, results = []) {
+  return { status, message: verdictMessages[status], results };
+}
+
+function executeJavaScript(functionName, mutatesInput) {
+  return `const { code, inputs } = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+let load;
+try {
+  load = new Function('"use strict";\\n' + code + '\\n;return ${functionName};');
+} catch (error) {
+  if (!(error instanceof SyntaxError)) throw error;
+  console.log(JSON.stringify({ syntaxError: true }));
+  process.exit(0);
+}
+const outputs = inputs.map((args) => {
+  const actual = load()(...args);
+  return { actual: ${mutatesInput ? 'actual === undefined ? args[0] : actual' : 'actual'} };
 });
+console.log(JSON.stringify({ outputs }));`;
+}
 
-const withTempDirectory = (callback) => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'visual-dsa-'));
+function executePython(functionName, mutatesInput) {
+  return `import json, sys
+data = json.load(sys.stdin)
+try:
+    program = compile(data['code'], 'solution.py', 'exec')
+except SyntaxError:
+    print(json.dumps({'syntaxError': True}))
+    sys.exit(0)
+outputs = []
+for args in data['inputs']:
+    scope = {}
+    exec(program, scope)
+    actual = scope['${functionName}'](*args)
+    outputs.append({'actual': ${mutatesInput ? 'args[0] if actual is None else actual' : 'actual'}})
+print(json.dumps({'outputs': outputs}))`;
+}
+
+function matches(slug, actual, expected) {
+  if (slug === twoSum.slug) {
+    return Array.isArray(actual) && actual.length === 2 && ((actual[0] === expected[0] && actual[1] === expected[1])
+      || (actual[0] === expected[1] && actual[1] === expected[0]));
+  }
+  return JSON.stringify(actual) === JSON.stringify(expected);
+}
+
+export async function evaluateSubmission({ language, code, problem, submit = false }) {
+  const curated = curatedProblems.get(problem.slug);
+  const definition = curated?.definition || problem;
+  const { functionName, slug } = definition;
+  const testCases = curated
+    ? (submit ? curated.gradingCases : definition.publicCases)
+    : (submit ? problem.testCases : problem.testCases?.slice(0, 2));
+
+  if (!getRunnerLanguages(problem).includes(language) || !testCases?.length
+      || !validSubmissionCode(code) || !/^[$A-Z_a-z][$\w]*$/.test(functionName || '')
+      || activeRuns >= maxConcurrentRuns) return verdict('Runner Unavailable');
+
+  const runtime = runtimes[language];
+  const mutatesInput = slug === 'reverse-string';
+  const content = language === 'JavaScript' ? executeJavaScript(functionName, mutatesInput) : executePython(functionName, mutatesInput);
+  let run;
+  activeRuns += 1;
   try {
-    return callback(directory);
-  } finally {
-    fs.rmSync(directory, { recursive: true, force: true });
-  }
-};
-
-const javaString = (value) => JSON.stringify(value).replace(/\\u2028|\\u2029/g, '');
-
-const javaLiteral = (value, code, name) => {
-  if (typeof value === 'boolean') return String(value);
-  if (typeof value === 'number') return Number.isInteger(value) ? String(value) : `${value}d`;
-  if (typeof value === 'string') return javaString(value);
-  if (!Array.isArray(value)) throw new Error(`Unsupported Java input: ${name}`);
-
-  const nested = value.some(Array.isArray);
-  const charGrid = nested && value.every((row) => Array.isArray(row) && row.every((item) => typeof item === 'string' && item.length === 1)) && /char\s*\[\s*\]\s*\[\s*\]/.test(code);
-  const component = charGrid ? 'char' : value.length === 0 ? 'int' : Array.isArray(value[0]) ? 'int[]' : typeof value[0] === 'string' ? 'String' : typeof value[0] === 'boolean' ? 'boolean' : 'int';
-  const item = (itemValue) => charGrid
-    ? (Array.isArray(itemValue) ? `{${itemValue.map((character) => `'${character.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`).join(', ')}}` : `'${itemValue.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`)
-    : javaLiteral(itemValue, code, name);
-  return `new ${charGrid ? 'char[]' : component}[]{${value.map(item).join(', ')}}`;
-};
-
-const cppString = (value) => JSON.stringify(value).replace(/\\u2028|\\u2029/g, '');
-
-const cppLiteral = (value, code, name) => {
-  if (typeof value === 'boolean') return value ? 'true' : 'false';
-  if (typeof value === 'number') return String(value);
-  if (typeof value === 'string') return cppString(value);
-  if (!Array.isArray(value)) throw new Error(`Unsupported C++ input: ${name}`);
-
-  const nested = value.some(Array.isArray);
-  const charGrid = nested && value.every((row) => Array.isArray(row) && row.every((item) => typeof item === 'string' && item.length === 1)) && /vector\s*<\s*vector\s*<\s*char/.test(code);
-  const item = (itemValue) => charGrid
-    ? (Array.isArray(itemValue) ? `vector<char>{${itemValue.map((character) => `'${character.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`).join(', ')}}` : `'${itemValue.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`)
-    : cppLiteral(itemValue, code, name);
-  const type = charGrid ? 'vector<char>' : nested ? 'vector<int>' : value.length === 0 ? 'int' : typeof value[0] === 'string' ? 'string' : typeof value[0] === 'boolean' ? 'bool' : 'int';
-  return `vector<${type}>{${value.map(item).join(', ')}}`;
-};
-
-const javaSource = (code, functionName, testCases) => `
-import java.lang.reflect.Array;
-import java.util.*;
-${code.replace(/public\s+class\s+Solution/g, 'class Solution')}
-public class Main {
-  static String encode(Object value) {
-    if (value == null) return "null";
-    if (value instanceof String) return "\\\"" + ((String) value).replace("\\\"", "\\\\\\\"") + "\\\"";
-    if (value instanceof Character) return "\\\"" + value + "\\\"";
-    if (value instanceof Boolean || value instanceof Number) return String.valueOf(value);
-    if (value instanceof Collection) { StringBuilder s = new StringBuilder("["); boolean first = true; for (Object item : (Collection<?>) value) { if (!first) s.append(','); s.append(encode(item)); first = false; } return s.append(']').toString(); }
-    if (value.getClass().isArray()) { StringBuilder s = new StringBuilder("["); for (int i = 0; i < Array.getLength(value); i++) { if (i > 0) s.append(','); s.append(encode(Array.get(value, i))); } return s.append(']').toString(); }
-    return String.valueOf(value);
-  }
-  public static void main(String[] args) {
-    int test = Integer.parseInt(args[0]);
-    Solution solution = new Solution();
-    switch (test) {
-${testCases.map((testCase, index) => `      case ${index}: System.out.print(encode(solution.${functionName}(${Object.entries(testCase.input).map(([name, value]) => javaLiteral(value, code, name)).join(', ')}))); break;`).join('\n')}
-      default: throw new IllegalArgumentException("Unknown test case");
-    }
-  }
-}
-`;
-
-const cppSource = (code, functionName, testCases) => `
-#include <bits/stdc++.h>
-using namespace std;
-${code}
-template <typename T> void encode(const vector<T>& value) { cout << '['; for (size_t i = 0; i < value.size(); i++) { if (i) cout << ','; encode(value[i]); } cout << ']'; }
-void encode(int value) { cout << value; }
-void encode(bool value) { cout << (value ? "true" : "false"); }
-void encode(const string& value) { cout << '\"' << value << '\"'; }
-void encode(char value) { cout << '\"' << value << '\"'; }
-int main(int argc, char** argv) {
-  int test = stoi(argv[1]);
-  Solution solution;
-  switch (test) {
-${testCases.map((testCase, index) => `    case ${index}: encode(solution.${functionName}(${Object.entries(testCase.input).map(([name, value]) => cppLiteral(value, code, name)).join(', ')})); break;`).join('\n')}
-    default: return 2;
-  }
-}
-`;
-
-const runCompiled = (language, code, functionName, testCases) => {
-  const compiler = language === 'Java' ? 'javac' : 'g++';
-  if (!hasCommand(compiler)) return { unavailable: true, message: `${compiler} is not installed in this environment.`, results: [] };
-
-  return withTempDirectory((directory) => {
-    const sourceName = language === 'Java' ? 'Main.java' : 'main.cpp';
-    const sourcePath = path.join(directory, sourceName);
-    fs.writeFileSync(sourcePath, language === 'Java' ? javaSource(code, functionName, testCases) : cppSource(code, functionName, testCases));
-    const compile = language === 'Java'
-      ? runCommand('javac', ['-encoding', 'UTF-8', sourcePath])
-      : runCommand('g++', ['-std=c++17', '-O2', sourcePath, '-o', path.join(directory, 'main')]);
-    if (compile.error || compile.status !== 0) return { unavailable: false, compileError: (compile.stderr || compile.error?.message || 'Compilation failed').trim(), results: [] };
-
-    const results = testCases.map((testCase, index) => {
-      const command = language === 'Java' ? 'java' : path.join(directory, 'main');
-      const args = language === 'Java' ? ['-cp', directory, 'Main', String(index)] : [String(index)];
-      const execution = runCommand(command, args);
-      try {
-        if (execution.error || execution.status !== 0) throw new Error((execution.stderr || execution.error?.message || 'Program failed').trim());
-        const actual = JSON.parse(execution.stdout.trim());
-        return { case: index + 1, passed: compareOutput(actual, testCase.expected), expected: testCase.expected, actual, input: testCase.input };
-      } catch (error) {
-        return { case: index + 1, passed: false, expected: testCase.expected, actual: null, input: testCase.input, error: error.message };
-      }
+    const response = await fetch(process.env.PISTON_EXECUTE_URL, {
+      method: 'POST',
+      redirect: 'error',
+      signal: AbortSignal.timeout(6500),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        language: runtime.name,
+        version: process.env[runtime.versionKey],
+        files: [{ name: runtime.filename, content }],
+        stdin: JSON.stringify({ code, inputs: testCases.map(({ input }) => Object.values(input)) }),
+        run_timeout: 2000,
+        run_memory_limit: 128 * 1024 * 1024,
+      }),
     });
-    return { unavailable: false, results };
+    if (!response.ok) return verdict('Runner Unavailable');
+    ({ run } = await response.json());
+  } catch {
+    return verdict('Runner Unavailable');
+  } finally {
+    activeRuns -= 1;
+  }
+
+  if (!run) return verdict('Runner Unavailable');
+  if (run.status === 'TO') return verdict('Time Limit Exceeded');
+  if (run.status || run.code !== 0 || typeof run.stdout !== 'string') return verdict('Runtime Error');
+
+  let output;
+  try {
+    output = JSON.parse(run.stdout.trim().split('\n').at(-1));
+  } catch {
+    return verdict('Runtime Error');
+  }
+
+  if (output?.syntaxError === true) return verdict('Compile Error');
+  if (!Array.isArray(output?.outputs) || output.outputs.length !== testCases.length) return verdict('Runtime Error');
+  const results = testCases.map(({ input, expected }, index) => {
+    const actual = output.outputs[index]?.actual;
+    return { case: index + 1, passed: matches(slug, actual, expected), input, expected, actual };
   });
-};
-
-export const runJavaScript = (code, functionName, testCases) => {
-  const results = [];
-
-  for (let i = 0; i < testCases.length; i += 1) {
-    const { input, expected } = testCases[i];
-    try {
-      const context = { ...input, result: undefined };
-      vm.createContext(context);
-
-      const argNames = Object.keys(input);
-      const wrapped = `
-        ${code}
-        result = ${functionName}(${argNames.join(', ')});
-      `;
-
-      vm.runInContext(wrapped, context, { timeout: 2000 });
-      const actual = context.result;
-
-      results.push({
-        case: i + 1,
-        passed: compareOutput(actual, expected),
-        expected,
-        actual,
-        input,
-      });
-    } catch (error) {
-      results.push({
-        case: i + 1,
-        passed: false,
-        expected,
-        actual: null,
-        input,
-        error: error.message,
-      });
-    }
-  }
-
-  return results;
-};
-
-export const runPython = (code, functionName, testCases = []) => {
-  if (!hasCommand('python')) {
-    return {
-      unavailable: true,
-      message: 'Python is not installed in this environment.',
-      results: [],
-    };
-  }
-
-  const results = [];
-
-  for (let i = 0; i < testCases.length; i += 1) {
-    const { input, expected } = testCases[i];
-    const argNames = Object.keys(input);
-    const assignments = argNames.map((name) => `${name} = data["${name}"]`).join('\n');
-    const script = [
-      'import json, sys',
-      'data = json.loads(sys.argv[1])',
-      assignments,
-      code,
-      `result = ${functionName}(${argNames.join(', ')})`,
-      'print(json.dumps(result))',
-    ].join('\n');
-
-    try {
-      const proc = runCommand('python', ['-c', script, JSON.stringify(input)]);
-      if (proc.error || proc.status !== 0) {
-        throw new Error((proc.stderr || proc.error?.message || 'Python execution failed').trim());
-      }
-
-      const output = proc.stdout.trim();
-      let actual = null;
-      try {
-        actual = output ? JSON.parse(output) : null;
-      } catch {
-        actual = output;
-      }
-
-      results.push({
-        case: i + 1,
-        passed: compareOutput(actual, expected),
-        expected,
-        actual,
-        input,
-      });
-    } catch (error) {
-      results.push({
-        case: i + 1,
-        passed: false,
-        expected,
-        actual: null,
-        input,
-        error: error.message,
-      });
-    }
-  }
-
-  return {
-    unavailable: false,
-    results,
-  };
-};
-
-const supportedLanguages = new Set(['JavaScript', 'Java', 'C', 'C++', 'Python']);
-
-export const evaluateSubmission = (language, code, functionName, testCases) => {
-  if (!supportedLanguages.has(language)) {
-    return {
-      status: 'Pending',
-      message: `Unsupported language: ${language}. Supported languages are JavaScript, Java, C, C++, and Python.`,
-      results: [],
-    };
-  }
-
-  if (language === 'JavaScript') {
-    const results = runJavaScript(code, functionName, testCases);
-    const passed = results.every((r) => r.passed);
-
-    return {
-      status: passed ? 'Accepted' : 'Wrong Answer',
-      message: passed ? 'All test cases passed!' : 'Some test cases failed.',
-      results,
-    };
-  }
-
-  if (language === 'Python') {
-    const pythonRun = runPython(code, functionName, testCases);
-    if (pythonRun.unavailable) {
-      return {
-        status: 'Pending',
-        message: pythonRun.message,
-        results: [],
-      };
-    }
-
-    const passed = pythonRun.results.every((r) => r.passed);
-    return {
-      status: passed ? 'Accepted' : 'Wrong Answer',
-      message: passed ? 'All test cases passed!' : 'Some test cases failed.',
-      results: pythonRun.results,
-    };
-  }
-
-  if (language === 'Java' || language === 'C++') {
-    const compiledRun = runCompiled(language, code, functionName, testCases);
-    if (compiledRun.unavailable) {
-      return {
-        status: 'Pending',
-        message: compiledRun.message,
-        results: [],
-      };
-    }
-    if (compiledRun.compileError) {
-      return {
-        status: 'Compile Error',
-        message: 'Your code could not be compiled.',
-        results: [{ case: 0, passed: false, error: compiledRun.compileError }],
-      };
-    }
-
-    const passed = compiledRun.results.length > 0 && compiledRun.results.every((result) => result.passed);
-    return {
-      status: passed ? 'Accepted' : 'Wrong Answer',
-      message: passed ? 'All test cases passed!' : 'Some test cases failed.',
-      results: compiledRun.results,
-    };
-  }
-
-  return {
-    status: 'Pending',
-    message: 'Submission accepted for review.',
-    results: [],
-  };
-};
+  const passed = results.filter((result) => result.passed).length;
+  const status = passed === testCases.length ? 'Accepted' : 'Wrong Answer';
+  if (submit) return { ...verdict(status), message: `${passed} of ${testCases.length} server checks passed.` };
+  return verdict(status, results);
+}

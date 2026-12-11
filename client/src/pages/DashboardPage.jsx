@@ -4,6 +4,9 @@ import { motion } from 'framer-motion';
 import { BarChart3, Bookmark, CheckCircle2, Flame, Map, Target, Trophy, Zap } from 'lucide-react';
 import { apiFetch } from '../config/api';
 import { getStoredSlugs, mergeProblemLists, problemBank, roadmapTracks } from '../data/problemBank';
+import { getLearnerSolvedSlugs, getPracticeStreak, hasTracedLesson, readSaved, recentSolves } from '../utils/learningProgress';
+import { arraysLesson } from '../data/guidedLessons';
+import { computeLevel, xpForDifficulty } from '../../../shared/practiceLevels.mjs';
 
 const difficultyConfig = {
   Easy: { text: 'text-emerald-300', bar: 'bg-emerald-400' },
@@ -39,10 +42,9 @@ function ProgressRing({ value, max, color = '#22d3ee' }) {
 
 export default function DashboardPage() {
   const token = localStorage.getItem('token');
-  const user = JSON.parse(localStorage.getItem('user') || '{}');
+  const user = readSaved('user', {});
   const [problems, setProblems] = useState(problemBank);
-  const [stats, setStats] = useState(null);
-  const solvedSlugs = getStoredSlugs('solvedProblems');
+  const solvedSlugs = getLearnerSolvedSlugs();
   const bookmarkedSlugs = getStoredSlugs('bookmarks');
   const roadmapProgress = (() => {
     try {
@@ -62,14 +64,6 @@ export default function DashboardPage() {
         if (alive) setProblems(mergeProblemLists([]));
       });
 
-    if (token) {
-      apiFetch('/stats/me')
-        .then((remoteStats) => {
-          if (alive) setStats(remoteStats);
-        })
-        .catch(() => {});
-    }
-
     return () => {
       alive = false;
     };
@@ -78,10 +72,11 @@ export default function DashboardPage() {
   const solvedSet = useMemo(() => new Set(solvedSlugs), [solvedSlugs]);
   const solvedProblems = problems.filter((problem) => solvedSet.has(problem.slug));
   const bookmarkedProblems = problems.filter((problem) => bookmarkedSlugs.includes(problem.slug));
-  const completedTracks = roadmapTracks.filter((track) => roadmapProgress[track.id]).length;
-  const xp = stats?.xp ?? solvedProblems.length * 75 + completedTracks * 120;
-  const streak = stats?.streak ?? (solvedProblems.length > 0 ? 1 : 0);
-  const level = stats?.level || (xp >= 900 ? 'Advanced' : xp >= 450 ? 'Intermediate' : xp >= 150 ? 'Apprentice' : 'Novice');
+  const completedTracks = roadmapTracks.filter((track) => track.lesson ? hasTracedLesson(track.id) && track.problemSlugs.every((slug) => solvedSet.has(slug)) : roadmapProgress[track.id]).length;
+  const xp = solvedProblems.reduce((total, problem) => total + xpForDifficulty(problem.difficulty), 0);
+  const streak = getPracticeStreak(problems);
+  const activity = recentSolves(problems).slice(0, 5);
+  const level = computeLevel(xp);
 
   const difficultyRows = ['Easy', 'Medium', 'Hard'].map((difficulty) => {
     const total = problems.filter((problem) => problem.difficulty === difficulty).length;
@@ -89,7 +84,7 @@ export default function DashboardPage() {
     return { difficulty, total, solved, percent: total ? Math.round((solved / total) * 100) : 0 };
   });
 
-  const nextUp = problems.find((problem) => !solvedSet.has(problem.slug)) || problems[0];
+  const nextUp = problems.find((problem) => !solvedSet.has(problem.slug));
 
   return (
     <section className="space-y-6">
@@ -97,7 +92,7 @@ export default function DashboardPage() {
         <p className="text-xs font-semibold uppercase tracking-widest text-cyan-300">Progress dashboard</p>
         <h1 className="mt-2 text-3xl font-black text-white">Welcome back, {user.name || 'learner'}</h1>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-400">
-          Track solved problems, roadmap progress, bookmarks, and XP from local practice. Sign in when you want cloud-backed submissions and stats.
+          Review your recent solves and see how far you’ve come in each pattern.
         </p>
       </motion.div>
 
@@ -105,7 +100,7 @@ export default function DashboardPage() {
         {[
           { icon: CheckCircle2, label: 'Solved', value: `${solvedProblems.length}/${problems.length}`, color: 'text-emerald-300' },
           { icon: Map, label: 'Roadmap tracks', value: `${completedTracks}/${roadmapTracks.length}`, color: 'text-cyan-300' },
-          { icon: Flame, label: 'Streak', value: `${streak} day`, color: 'text-orange-300' },
+          { icon: Flame, label: 'Streak', value: `${streak} ${streak === 1 ? 'day' : 'days'}`, color: 'text-orange-300' },
           { icon: Zap, label: 'XP level', value: level, color: 'text-amber-300' },
         ].map(({ icon: Icon, label, value, color }) => (
           <div key={label} className="rounded-lg border border-slate-800 bg-slate-900/70 p-5">
@@ -114,6 +109,18 @@ export default function DashboardPage() {
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</p>
           </div>
         ))}
+      </div>
+
+      <div className="rounded-lg border border-slate-800 bg-slate-900/70">
+        <h2 className="border-b border-slate-800 px-5 py-4 font-semibold text-white">Recent solves</h2>
+        {activity.length ? <ul className="divide-y divide-slate-800">
+          {activity.map(({ slug, title, solvedAt }) => (
+            <li key={slug} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
+              <Link to={`/problems/${slug}`} className="font-medium text-slate-200 hover:text-cyan-200">{title}</Link>
+              <time dateTime={solvedAt} className="text-slate-400">{new Date(solvedAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}</time>
+            </li>
+          ))}
+        </ul> : <p className="px-5 py-4 text-sm text-slate-300">No solves recorded yet. <Link to={arraysLesson.path} className="font-semibold text-cyan-200">Start the hash map lesson</Link>.</p>}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[360px_1fr]">
@@ -169,7 +176,7 @@ export default function DashboardPage() {
               </Link>
             </div>
           ) : (
-            <div className="p-5 text-sm text-slate-400">All local problems are solved.</div>
+            <div className="p-5 text-sm text-slate-400">You’ve solved every problem in the catalog.</div>
           )}
         </div>
       </div>
@@ -181,12 +188,12 @@ export default function DashboardPage() {
             <h2 className="font-bold text-white">Roadmap tracks</h2>
           </div>
           <div className="divide-y divide-slate-800">
-            {roadmapTracks.slice(0, 6).map((track) => {
+            {roadmapTracks.map((track) => {
               const trackProblems = track.problemSlugs.map((slug) => problems.find((problem) => problem.slug === slug)).filter(Boolean);
               const solved = trackProblems.filter((problem) => solvedSet.has(problem.slug)).length;
               const percent = trackProblems.length ? Math.round((solved / trackProblems.length) * 100) : 0;
               return (
-                <Link key={track.id} to={`/problems?track=${encodeURIComponent(track.title)}`} className="grid gap-3 px-5 py-3 hover:bg-slate-800/40 md:grid-cols-[170px_1fr_56px] md:items-center">
+                <Link key={track.id} to={track.lesson || `/problems?track=${encodeURIComponent(track.title)}`} className="grid gap-3 px-5 py-3 hover:bg-slate-800/40 md:grid-cols-[170px_1fr_56px] md:items-center">
                   <span className="font-semibold text-slate-200">{track.title}</span>
                   <span className="h-2 overflow-hidden rounded-full bg-slate-800">
                     <span className="block h-full rounded-full bg-cyan-400" style={{ width: `${percent}%` }} />

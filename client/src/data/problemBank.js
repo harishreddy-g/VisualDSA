@@ -1,247 +1,122 @@
+import { bestTimeToBuyAndSellStock, containsDuplicate, validAnagram } from '../../../shared/foundationExercises.mjs';
+import { validParentheses } from '../../../shared/validParentheses.mjs';
+import { stackExercises } from '../../../shared/stackExercises.mjs';
+import { twoSum } from '../../../shared/twoSum.mjs';
+import { validPalindrome } from '../../../shared/validPalindrome.mjs';
+import { algorithmExercises } from '../../../shared/algorithmExercises.mjs';
+import { expandedPractice } from '../../../shared/practice/catalog.mjs';
+import { arraysLesson, getProblemLesson, stackLesson, twoPointersLesson } from './guidedLessons.js';
+
+const practiceCases = {
+  'binary-search': [
+    { input: { nums: [5], target: 5 }, expected: 0 },
+    { input: { nums: [5], target: 4 }, expected: -1 },
+    { input: { nums: [-8, -3, 0, 4, 7, 11, 15, 20, 31], target: 11 }, expected: 5 },
+    { input: { nums: [-1_000_000_000, 0, 1_000_000_000], target: -1_000_000_000 }, expected: 0 },
+  ],
+  'linear-search': [
+    { input: { nums: [], target: 1 }, expected: -1 },
+    { input: { nums: [4, 0, 0], target: 0 }, expected: 1 },
+    { input: { nums: [5, 4, -3], target: -3 }, expected: 2 },
+  ],
+  'sort-an-array': [
+    { input: { nums: [] }, expected: [] },
+    { input: { nums: [6, 5, 4, 3, 2, 1] }, expected: [1, 2, 3, 4, 5, 6] },
+    { input: { nums: [1_000_000_000, 0, -1_000_000_000] }, expected: [-1_000_000_000, 0, 1_000_000_000] },
+  ],
+  'merge-two-sorted-lists': [
+    { input: { list1: [], list2: [] }, expected: [] },
+    { input: { list1: [-4, -4, 5], list2: [-10, 0, 6] }, expected: [-10, -4, -4, 0, 5, 6] },
+    { input: { list1: [0, 1], list2: [] }, expected: [0, 1] },
+  ],
+  'queue-commands': [
+    { input: { commands: [] }, expected: [] },
+    { input: { commands: [['enqueue', -2], ['dequeue'], ['enqueue', 8], ['peek'], ['dequeue'], ['peek']] }, expected: [-2, 8, 8, null] },
+  ],
+  'number-of-islands': [
+    { input: { grid: [['1', '0'], ['0', '1']] }, expected: 2 },
+    { input: { grid: [['1', '1', '1'], ['1', '1', '1']] }, expected: 1 },
+    { input: { grid: [['1']] }, expected: 1 },
+    { input: { grid: [['0']] }, expected: 0 },
+  ],
+  'invert-binary-tree': [
+    { input: { root: [] }, expected: [] },
+    { input: { root: [1, null, 2, null, 3] }, expected: [1, 2, null, 3] },
+    { input: { root: [5, 5, 5, null, 6] }, expected: [5, 5, 5, null, null, 6] },
+  ],
+  'trie-queries': [
+    { input: { commands: [] }, expected: [] },
+    { input: { commands: [['insert', 'a'], ['insert', 'a'], ['search', 'a'], ['search', 'ab'], ['startsWith', 'b']] }, expected: [true, false, false] },
+    { input: { commands: [['insert', 'bee'], ['insert', 'be'], ['search', 'be'], ['startsWith', 'bee'], ['search', 'b']] }, expected: [true, true, false] },
+  ],
+};
+
+const algorithmProblems = new Map(algorithmExercises.map((problem) => [problem.slug, {
+  ...problem,
+  testCases: [...problem.publicCases, ...practiceCases[problem.slug]],
+  sampleCount: problem.publicCases.length,
+}]));
+
 export const problemBank = [
   {
-    order: 1,
-    title: 'Two Sum',
-    slug: 'two-sum',
-    difficulty: 'Easy',
-    pattern: 'Hash Map',
-    track: 'Arrays & Hashing',
-    tags: ['Array', 'Hash Table'],
-    visualizer: '/visualizers/searching',
-    description: 'Given an array of integers `nums` and an integer `target`, return indices of the two numbers such that they add up to `target`.\n\nYou may assume that each input has exactly one solution, and you may not use the same element twice.',
-    examples: [
-      { input: 'nums = [2,7,11,15], target = 9', output: '[0,1]', explanation: 'nums[0] + nums[1] equals 9.' },
-      { input: 'nums = [3,2,4], target = 6', output: '[1,2]', explanation: '' },
-    ],
-    constraints: ['2 <= nums.length <= 10^4', '-10^9 <= nums[i] <= 10^9', 'Exactly one valid answer exists.'],
-    functionName: 'twoSum',
-    starterCode: {
-      JavaScript: 'function twoSum(nums, target) {\n  // Write your code here\n}\n',
-      Java: 'class Solution {\n    public int[] twoSum(int[] nums, int target) {\n        // Write your code here\n    }\n}\n',
-      'C++': 'class Solution {\npublic:\n    vector<int> twoSum(vector<int>& nums, int target) {\n        // Write your code here\n    }\n};\n',
-    },
+    ...twoSum,
     testCases: [
-      { input: { nums: [2, 7, 11, 15], target: 9 }, expected: [0, 1] },
-      { input: { nums: [3, 2, 4], target: 6 }, expected: [1, 2] },
-      { input: { nums: [3, 3], target: 6 }, expected: [0, 1] },
+      ...twoSum.publicCases,
+      { input: { nums: [-4, 2, 7, -1], target: 3 }, expected: [0, 2] },
+      { input: { nums: [0, 2, 0], target: 0 }, expected: [0, 2] },
+      { input: { nums: [-1_000_000_000, 17, 1_000_000_000], target: 0 }, expected: [0, 2] },
+      { input: { nums: [...Array(9998).fill(1), -2, -4], target: -6 }, expected: [9998, 9999] },
     ],
-    languages: ['JavaScript', 'Java', 'C', 'C++', 'Python'],
-    hints: ['A nested loop works, but it repeats information.', 'Store each value you have seen with its index.', 'For each number, ask whether target - number was seen earlier.'],
-    approach: {
-      title: 'One-pass hash map',
-      timeComplexity: 'O(n)',
-      spaceComplexity: 'O(n)',
-      explanation: 'Walk once through the array while storing visited values. The moment the complement exists in the map, return both indices.',
-    },
+    sampleCount: twoSum.publicCases.length,
   },
   {
-    order: 2,
-    title: 'Valid Anagram',
-    slug: 'valid-anagram',
-    difficulty: 'Easy',
-    pattern: 'Frequency Counter',
-    track: 'Arrays & Hashing',
-    tags: ['String', 'Hash Table'],
-    description: 'Given two strings `s` and `t`, return `true` if `t` is an anagram of `s`, and `false` otherwise.',
-    examples: [
-      { input: 's = "anagram", t = "nagaram"', output: 'true', explanation: '' },
-      { input: 's = "rat", t = "car"', output: 'false', explanation: '' },
-    ],
-    constraints: ['1 <= s.length, t.length <= 5 * 10^4', 's and t consist of lowercase English letters.'],
-    functionName: 'isAnagram',
-    starterCode: {
-      JavaScript: 'function isAnagram(s, t) {\n  // Write your code here\n}\n',
-      Java: 'class Solution {\n    public boolean isAnagram(String s, String t) {\n        // Write your code here\n    }\n}\n',
-      'C++': 'class Solution {\npublic:\n    bool isAnagram(string s, string t) {\n        // Write your code here\n    }\n};\n',
-    },
+    ...validAnagram,
     testCases: [
-      { input: { s: 'anagram', t: 'nagaram' }, expected: true },
-      { input: { s: 'rat', t: 'car' }, expected: false },
+      ...validAnagram.publicCases,
       { input: { s: 'aacc', t: 'ccac' }, expected: false },
     ],
-    languages: ['JavaScript', 'Java', 'C', 'C++', 'Python'],
-    hints: ['If lengths differ, the answer is immediately false.', 'Count each character in the first string.', 'Subtract counts while scanning the second string.'],
-    approach: {
-      title: 'Character frequency map',
-      timeComplexity: 'O(n)',
-      spaceComplexity: 'O(1)',
-      explanation: 'Because the alphabet is bounded, count characters from one string and cancel them with the other.',
-    },
+    sampleCount: validAnagram.publicCases.length,
   },
   {
-    order: 3,
-    title: 'Contains Duplicate',
-    slug: 'contains-duplicate',
-    difficulty: 'Easy',
-    pattern: 'Hash Set',
-    track: 'Arrays & Hashing',
-    tags: ['Array', 'Hash Table'],
-    description: 'Given an integer array `nums`, return `true` if any value appears at least twice. Return `false` if every element is distinct.',
-    examples: [
-      { input: 'nums = [1,2,3,1]', output: 'true', explanation: '' },
-      { input: 'nums = [1,2,3,4]', output: 'false', explanation: '' },
-    ],
-    constraints: ['1 <= nums.length <= 10^5', '-10^9 <= nums[i] <= 10^9'],
-    functionName: 'containsDuplicate',
-    starterCode: {
-      JavaScript: 'function containsDuplicate(nums) {\n  // Write your code here\n}\n',
-      Java: 'class Solution {\n    public boolean containsDuplicate(int[] nums) {\n        // Write your code here\n    }\n}\n',
-      'C++': 'class Solution {\npublic:\n    bool containsDuplicate(vector<int>& nums) {\n        // Write your code here\n    }\n};\n',
-    },
+    ...containsDuplicate,
     testCases: [
-      { input: { nums: [1, 2, 3, 1] }, expected: true },
-      { input: { nums: [1, 2, 3, 4] }, expected: false },
+      ...containsDuplicate.publicCases,
       { input: { nums: [1, 1, 1, 3, 3, 4, 3, 2, 4, 2] }, expected: true },
     ],
-    languages: ['JavaScript', 'Java', 'C', 'C++', 'Python'],
-    hints: ['Sorting makes duplicates adjacent but costs O(n log n).', 'A set can tell you whether a value has already appeared.', 'Return as soon as you see a repeated value.'],
-    approach: {
-      title: 'Seen set',
-      timeComplexity: 'O(n)',
-      spaceComplexity: 'O(n)',
-      explanation: 'Scan once and keep a set of values already seen. A second appearance proves a duplicate exists.',
-    },
+    sampleCount: containsDuplicate.publicCases.length,
   },
   {
-    order: 4,
-    title: 'Valid Palindrome',
-    slug: 'valid-palindrome',
-    difficulty: 'Easy',
-    pattern: 'Two Pointers',
-    track: 'Two Pointers',
-    tags: ['String', 'Two Pointers'],
-    visualizer: '/visualizers/linked-list',
-    description: 'A phrase is a palindrome if, after converting uppercase letters into lowercase letters and removing non-alphanumeric characters, it reads the same forward and backward.\n\nGiven a string `s`, return `true` if it is a palindrome, or `false` otherwise.',
-    examples: [
-      { input: 's = "A man, a plan, a canal: Panama"', output: 'true', explanation: '"amanaplanacanalpanama" reads the same both ways.' },
-      { input: 's = "race a car"', output: 'false', explanation: '' },
-    ],
-    constraints: ['1 <= s.length <= 2 * 10^5', 's consists only of printable ASCII characters.'],
-    functionName: 'isPalindrome',
-    starterCode: {
-      JavaScript: 'function isPalindrome(s) {\n  // Write your code here\n}\n',
-      Java: 'class Solution {\n    public boolean isPalindrome(String s) {\n        // Write your code here\n    }\n}\n',
-      'C++': 'class Solution {\npublic:\n    bool isPalindrome(string s) {\n        // Write your code here\n    }\n};\n',
-    },
+    ...validPalindrome,
     testCases: [
-      { input: { s: 'A man, a plan, a canal: Panama' }, expected: true },
-      { input: { s: 'race a car' }, expected: false },
-      { input: { s: ' ' }, expected: true },
+      ...validPalindrome.publicCases,
+      { input: { s: '0P' }, expected: false },
+      { input: { s: '1a, A1' }, expected: true },
+      { input: { s: '?,.-' }, expected: true },
+      { input: { s: 'Z' }, expected: true },
+      { input: { s: 'A'.repeat(99_999) + '0,' + 'a'.repeat(99_999) }, expected: true },
     ],
-    languages: ['JavaScript', 'Java', 'C', 'C++', 'Python'],
-    hints: ['You do not need to build a cleaned string.', 'Move one pointer from the left and one from the right.', 'Skip characters that are not letters or digits.'],
-    approach: {
-      title: 'Bidirectional scan',
-      timeComplexity: 'O(n)',
-      spaceComplexity: 'O(1)',
-      explanation: 'Compare the next valid character from both ends and stop when the pointers cross.',
-    },
+    sampleCount: validPalindrome.publicCases.length,
   },
+  algorithmProblems.get('binary-search'),
   {
-    order: 5,
-    title: 'Binary Search',
-    slug: 'binary-search',
-    difficulty: 'Easy',
-    pattern: 'Binary Search',
-    track: 'Binary Search',
-    tags: ['Array', 'Binary Search'],
-    visualizer: '/visualizers/searching',
-    description: 'Given a sorted integer array `nums` and an integer `target`, return the index of `target`. If `target` does not exist, return `-1`.\n\nYou must write an algorithm with `O(log n)` runtime complexity.',
-    examples: [
-      { input: 'nums = [-1,0,3,5,9,12], target = 9', output: '4', explanation: '' },
-      { input: 'nums = [-1,0,3,5,9,12], target = 2', output: '-1', explanation: '' },
-    ],
-    constraints: ['1 <= nums.length <= 10^4', 'All integers in nums are unique.', 'nums is sorted in ascending order.'],
-    functionName: 'search',
-    starterCode: {
-      JavaScript: 'function search(nums, target) {\n  // Write your code here\n}\n',
-      Java: 'class Solution {\n    public int search(int[] nums, int target) {\n        // Write your code here\n    }\n}\n',
-      'C++': 'class Solution {\npublic:\n    int search(vector<int>& nums, int target) {\n        // Write your code here\n    }\n};\n',
-    },
+    ...validParentheses,
     testCases: [
-      { input: { nums: [-1, 0, 3, 5, 9, 12], target: 9 }, expected: 4 },
-      { input: { nums: [-1, 0, 3, 5, 9, 12], target: 2 }, expected: -1 },
-      { input: { nums: [5], target: 5 }, expected: 0 },
-    ],
-    languages: ['JavaScript', 'Java', 'C', 'C++', 'Python'],
-    hints: ['Use the sorted property.', 'Keep a closed search window: left and right.', 'Discard half of the remaining values after each comparison.'],
-    approach: {
-      title: 'Halve the search space',
-      timeComplexity: 'O(log n)',
-      spaceComplexity: 'O(1)',
-      explanation: 'Compare target to the middle value and move the left or right boundary inward.',
-    },
-  },
-  {
-    order: 6,
-    title: 'Valid Parentheses',
-    slug: 'valid-parentheses',
-    difficulty: 'Easy',
-    pattern: 'Stack',
-    track: 'Stack',
-    tags: ['String', 'Stack'],
-    visualizer: '/visualizers/stack',
-    description: 'Given a string `s` containing only `(`, `)`, `{`, `}`, `[` and `]`, determine if the input string is valid.\n\nOpen brackets must be closed by the same type and in the correct order.',
-    examples: [
-      { input: 's = "()"', output: 'true', explanation: '' },
-      { input: 's = "()[]{}"', output: 'true', explanation: '' },
-      { input: 's = "(]"', output: 'false', explanation: '' },
-    ],
-    constraints: ['1 <= s.length <= 10^4', "s consists only of parentheses characters."],
-    functionName: 'isValid',
-    starterCode: {
-      JavaScript: 'function isValid(s) {\n  // Write your code here\n}\n',
-      Java: 'class Solution {\n    public boolean isValid(String s) {\n        // Write your code here\n    }\n}\n',
-      'C++': 'class Solution {\npublic:\n    bool isValid(string s) {\n        // Write your code here\n    }\n};\n',
-    },
-    testCases: [
-      { input: { s: '()' }, expected: true },
-      { input: { s: '()[]{}' }, expected: true },
+      ...validParentheses.publicCases,
+      { input: { s: ']' }, expected: false },
+      { input: { s: '([]' }, expected: false },
       { input: { s: '(]' }, expected: false },
-      { input: { s: '([)]' }, expected: false },
+      { input: { s: '({})[(){}]' }, expected: true },
+      { input: { s: '('.repeat(5000) + ')'.repeat(5000) }, expected: true },
     ],
-    languages: ['JavaScript', 'Java', 'C', 'C++', 'Python'],
-    hints: ['Closing brackets must match the most recent unmatched opening bracket.', 'That last-in-first-out behavior is exactly a stack.', 'Push openings and pop when a valid closing bracket appears.'],
-    approach: {
-      title: 'Bracket stack',
-      timeComplexity: 'O(n)',
-      spaceComplexity: 'O(n)',
-      explanation: 'Use a stack to remember open brackets. Every close bracket must match the stack top.',
-    },
+    sampleCount: validParentheses.publicCases.length,
   },
   {
-    order: 7,
-    title: 'Best Time to Buy and Sell Stock',
-    slug: 'best-time-to-buy-and-sell-stock',
-    difficulty: 'Easy',
-    pattern: 'Sliding Window',
-    track: 'Sliding Window',
-    tags: ['Array', 'Sliding Window'],
-    description: 'You are given an array `prices` where `prices[i]` is the price of a stock on day `i`.\n\nChoose one day to buy and a later day to sell. Return the maximum profit. If no profit is possible, return `0`.',
-    examples: [
-      { input: 'prices = [7,1,5,3,6,4]', output: '5', explanation: 'Buy at 1 and sell at 6.' },
-      { input: 'prices = [7,6,4,3,1]', output: '0', explanation: 'No profitable transaction exists.' },
-    ],
-    constraints: ['1 <= prices.length <= 10^5', '0 <= prices[i] <= 10^4'],
-    functionName: 'maxProfit',
-    starterCode: {
-      JavaScript: 'function maxProfit(prices) {\n  // Write your code here\n}\n',
-      Java: 'class Solution {\n    public int maxProfit(int[] prices) {\n        // Write your code here\n    }\n}\n',
-      'C++': 'class Solution {\npublic:\n    int maxProfit(vector<int>& prices) {\n        // Write your code here\n    }\n};\n',
-    },
+    ...bestTimeToBuyAndSellStock,
     testCases: [
-      { input: { prices: [7, 1, 5, 3, 6, 4] }, expected: 5 },
-      { input: { prices: [7, 6, 4, 3, 1] }, expected: 0 },
+      ...bestTimeToBuyAndSellStock.publicCases,
       { input: { prices: [2, 4, 1] }, expected: 2 },
     ],
-    languages: ['JavaScript', 'Java', 'C', 'C++', 'Python'],
-    hints: ['You only need the best buy price seen so far.', 'For each day, ask how much profit selling today would make.', 'Update the lowest price before moving on.'],
-    approach: {
-      title: 'Track the minimum price',
-      timeComplexity: 'O(n)',
-      spaceComplexity: 'O(1)',
-      explanation: 'Scan prices once, keeping the cheapest earlier buy and the best profit so far.',
-    },
+    sampleCount: bestTimeToBuyAndSellStock.publicCases.length,
   },
   {
     order: 8,
@@ -311,110 +186,15 @@ export const problemBank = [
       explanation: 'Build from the base cases using two rolling variables.',
     },
   },
-  {
-    order: 10,
-    title: 'Merge Two Sorted Lists',
-    slug: 'merge-two-sorted-lists',
-    difficulty: 'Easy',
-    pattern: 'Linked List',
-    track: 'Linked List',
-    tags: ['Linked List', 'Recursion'],
-    visualizer: '/visualizers/linked-list',
-    description: 'You are given the heads of two sorted linked lists `list1` and `list2`.\n\nMerge them into one sorted list and return the merged list.',
-    examples: [
-      { input: 'list1 = [1,2,4], list2 = [1,3,4]', output: '[1,1,2,3,4,4]', explanation: '' },
-      { input: 'list1 = [], list2 = []', output: '[]', explanation: '' },
-    ],
-    constraints: ['0 <= list length <= 50', '-100 <= Node.val <= 100', 'Both lists are sorted.'],
-    functionName: 'mergeTwoLists',
-    starterCode: {
-      JavaScript: 'function mergeTwoLists(list1, list2) {\n  // In this app, lists are represented as arrays.\n}\n',
-      Java: 'class Solution {\n    public ListNode mergeTwoLists(ListNode list1, ListNode list2) {\n        // Write your code here\n    }\n}\n',
-      'C++': 'class Solution {\npublic:\n    ListNode* mergeTwoLists(ListNode* list1, ListNode* list2) {\n        // Write your code here\n    }\n};\n',
-    },
-    testCases: [
-      { input: { list1: [1, 2, 4], list2: [1, 3, 4] }, expected: [1, 1, 2, 3, 4, 4] },
-      { input: { list1: [], list2: [] }, expected: [] },
-      { input: { list1: [], list2: [0] }, expected: [0] },
-    ],
-    languages: ['JavaScript', 'Java', 'C', 'C++', 'Python'],
-    hints: ['Compare the current heads of both lists.', 'Move the pointer from whichever list has the smaller value.', 'A dummy head simplifies edge cases.'],
-    approach: {
-      title: 'Two pointer merge',
-      timeComplexity: 'O(n + m)',
-      spaceComplexity: 'O(1)',
-      explanation: 'Repeatedly append the smaller current node, then attach the remaining tail.',
-    },
-  },
-  {
-    order: 11,
-    title: 'Number of Islands',
-    slug: 'number-of-islands',
-    difficulty: 'Medium',
-    pattern: 'Graph Traversal',
-    track: 'Graphs',
-    tags: ['Array', 'DFS', 'Graph'],
-    visualizer: '/visualizers/graphs',
-    description: "Given an `m x n` binary grid where `1` is land and `0` is water, return the number of islands.\n\nAn island is formed by connecting adjacent lands horizontally or vertically.",
-    examples: [
-      { input: 'grid = [["1","1","1","1","0"],["1","1","0","1","0"],["1","1","0","0","0"],["0","0","0","0","0"]]', output: '1', explanation: '' },
-      { input: 'grid = [["1","1","0","0","0"],["1","1","0","0","0"],["0","0","1","0","0"],["0","0","0","1","1"]]', output: '3', explanation: '' },
-    ],
-    constraints: ['m == grid.length', 'n == grid[i].length', '1 <= m, n <= 300', "grid[i][j] is '0' or '1'."],
-    functionName: 'numIslands',
-    starterCode: {
-      JavaScript: 'function numIslands(grid) {\n  // Write your code here\n}\n',
-      Java: 'class Solution {\n    public int numIslands(char[][] grid) {\n        // Write your code here\n    }\n}\n',
-      'C++': 'class Solution {\npublic:\n    int numIslands(vector<vector<char>>& grid) {\n        // Write your code here\n    }\n};\n',
-    },
-    testCases: [
-      { input: { grid: [['1', '1', '1', '1', '0'], ['1', '1', '0', '1', '0'], ['1', '1', '0', '0', '0'], ['0', '0', '0', '0', '0']] }, expected: 1 },
-      { input: { grid: [['1', '1', '0', '0', '0'], ['1', '1', '0', '0', '0'], ['0', '0', '1', '0', '0'], ['0', '0', '0', '1', '1']] }, expected: 3 },
-    ],
-    languages: ['JavaScript', 'Java', 'C', 'C++', 'Python'],
-    hints: ['Each island starts at an unvisited land cell.', 'Use DFS or BFS to mark all connected land.', 'Count how many searches you start.'],
-    approach: {
-      title: 'Flood fill',
-      timeComplexity: 'O(m*n)',
-      spaceComplexity: 'O(m*n)',
-      explanation: 'Scan the grid. When you find unvisited land, count one island and flood-fill its connected component.',
-    },
-  },
-  {
-    order: 12,
-    title: 'Invert Binary Tree',
-    slug: 'invert-binary-tree',
-    difficulty: 'Easy',
-    pattern: 'Tree DFS',
-    track: 'Trees',
-    tags: ['Tree', 'DFS', 'Binary Tree'],
-    visualizer: '/visualizers/trees',
-    description: 'Given the root of a binary tree, invert the tree and return its root.\n\nIn this app, trees are represented as level-order arrays where `null` means no node.',
-    examples: [
-      { input: 'root = [4,2,7,1,3,6,9]', output: '[4,7,2,9,6,3,1]', explanation: '' },
-      { input: 'root = [2,1,3]', output: '[2,3,1]', explanation: '' },
-    ],
-    constraints: ['0 <= number of nodes <= 100', '-100 <= Node.val <= 100'],
-    functionName: 'invertTree',
-    starterCode: {
-      JavaScript: 'function invertTree(root) {\n  // In this app, root is a level-order array.\n}\n',
-      Java: 'class Solution {\n    public TreeNode invertTree(TreeNode root) {\n        // Write your code here\n    }\n}\n',
-      'C++': 'class Solution {\npublic:\n    TreeNode* invertTree(TreeNode* root) {\n        // Write your code here\n    }\n};\n',
-    },
-    testCases: [
-      { input: { root: [4, 2, 7, 1, 3, 6, 9] }, expected: [4, 7, 2, 9, 6, 3, 1] },
-      { input: { root: [2, 1, 3] }, expected: [2, 3, 1] },
-      { input: { root: [] }, expected: [] },
-    ],
-    languages: ['JavaScript', 'Java', 'C', 'C++', 'Python'],
-    hints: ['Every node only needs its children swapped.', 'You can solve this recursively or with a queue.', 'Swap left and right for the current node, then process children.'],
-    approach: {
-      title: 'Recursive swap',
-      timeComplexity: 'O(n)',
-      spaceComplexity: 'O(h)',
-      explanation: 'Visit every node once and swap its left and right child pointers.',
-    },
-  },
+  algorithmProblems.get('merge-two-sorted-lists'),
+  algorithmProblems.get('number-of-islands'),
+  algorithmProblems.get('invert-binary-tree'),
+  ...stackExercises,
+  algorithmProblems.get('sort-an-array'),
+  algorithmProblems.get('linear-search'),
+  algorithmProblems.get('queue-commands'),
+  algorithmProblems.get('trie-queries'),
+  ...expandedPractice.map((problem) => ({ ...problem, testCases: problem.publicCases, sampleCount: problem.publicCases.length })),
 ];
 
 export const roadmapTracks = [
@@ -423,39 +203,46 @@ export const roadmapTracks = [
     title: 'Arrays & Hashing',
     description: 'Learn counting, lookup tables, and constant-time membership checks.',
     tags: ['Array', 'Hash Table', 'String'],
-    visualizer: '/visualizers/searching',
-    problemSlugs: ['contains-duplicate', 'valid-anagram', 'two-sum'],
+    lesson: arraysLesson.path,
+    problemSlugs: [arraysLesson.problemSlug, 'contains-duplicate', 'valid-anagram'],
   },
   {
-    id: 'two-pointers',
+    id: twoPointersLesson.id,
     title: 'Two Pointers',
     description: 'Use opposite-end or same-direction pointers to avoid nested loops.',
     tags: ['Two Pointers', 'String'],
-    visualizer: '/visualizers/linked-list',
-    problemSlugs: ['valid-palindrome'],
+    lesson: twoPointersLesson.path,
+    problemSlugs: [twoPointersLesson.problemSlug],
   },
   {
     id: 'binary-search',
-    title: 'Binary Search',
-    description: 'Turn sorted order into logarithmic decisions.',
-    tags: ['Binary Search', 'Array'],
-    visualizer: '/visualizers/searching',
-    problemSlugs: ['binary-search'],
+    title: 'Searching',
+    description: 'Compare a sequential scan with a search range that halves at each step.',
+    tags: ['Search', 'Binary Search'],
+    lesson: getProblemLesson('binary-search').path,
+    problemSlugs: ['binary-search', 'linear-search'],
+  },
+  {
+    id: 'sorting',
+    title: 'Sorting',
+    description: 'Compare, move, and merge values with six sorting algorithms.',
+    tags: ['Sorting', 'Array'],
+    lesson: getProblemLesson('sort-an-array').path,
+    problemSlugs: ['sort-an-array'],
   },
   {
     id: 'stack',
     title: 'Stack',
     description: 'Model nested structure, matching, and last-in-first-out workflows.',
     tags: ['Stack', 'String'],
-    visualizer: '/visualizers/stack',
-    problemSlugs: ['valid-parentheses'],
+    lesson: stackLesson.path,
+    problemSlugs: ['stack-commands', stackLesson.problemSlug, 'minimum-bracket-insertions'],
   },
   {
     id: 'sliding-window',
     title: 'Sliding Window',
     description: 'Maintain a moving window instead of recomputing ranges.',
     tags: ['Sliding Window', 'Array'],
-    visualizer: '/visualizers/queue',
     problemSlugs: ['best-time-to-buy-and-sell-stock'],
   },
   {
@@ -463,15 +250,23 @@ export const roadmapTracks = [
     title: 'Linked List',
     description: 'Practice pointer movement and sentinel-node patterns.',
     tags: ['Linked List', 'Recursion'],
-    visualizer: '/visualizers/linked-list',
+    lesson: getProblemLesson('merge-two-sorted-lists').path,
     problemSlugs: ['merge-two-sorted-lists'],
+  },
+  {
+    id: 'queue',
+    title: 'Queue',
+    description: 'Track the front and back as items enter and leave in order.',
+    tags: ['Queue', 'Simulation'],
+    lesson: getProblemLesson('queue-commands').path,
+    problemSlugs: ['queue-commands'],
   },
   {
     id: 'trees',
     title: 'Trees',
     description: 'Build recursive intuition for hierarchical data.',
     tags: ['Tree', 'DFS', 'Binary Tree'],
-    visualizer: '/visualizers/trees',
+    lesson: getProblemLesson('invert-binary-tree').path,
     problemSlugs: ['invert-binary-tree'],
   },
   {
@@ -479,18 +274,28 @@ export const roadmapTracks = [
     title: 'Graphs',
     description: 'Use BFS and DFS to explore connected components.',
     tags: ['Graph', 'DFS', 'BFS'],
-    visualizer: '/visualizers/graphs',
+    lesson: getProblemLesson('number-of-islands').path,
     problemSlugs: ['number-of-islands'],
+  },
+  {
+    id: 'tries',
+    title: 'Tries',
+    description: 'Share letter prefixes and distinguish a prefix from a full word.',
+    tags: ['Trie', 'String'],
+    lesson: getProblemLesson('trie-queries').path,
+    problemSlugs: ['trie-queries'],
   },
   {
     id: 'dynamic-programming',
     title: 'Dynamic Programming',
     description: 'Reuse overlapping subproblems instead of recomputing them.',
     tags: ['Dynamic Programming', 'Math'],
-    visualizer: '/visualizers/sorting/Merge%20Sort',
     problemSlugs: ['climbing-stairs', 'maximum-subarray'],
   },
-];
+].map((track) => ({
+  ...track,
+  problemSlugs: [...track.problemSlugs, ...expandedPractice.filter((problem) => problem.track === track.title).map(({ slug }) => slug)],
+}));
 
 const localBySlug = new Map(problemBank.map((problem) => [problem.slug, problem]));
 
@@ -501,7 +306,12 @@ export function getLocalProblem(slug) {
 export function mergeProblemData(problem) {
   if (!problem?.slug) return problem;
   const local = getLocalProblem(problem.slug);
-  return local ? { ...local, ...problem, hints: problem.hints || local.hints, approach: problem.approach || local.approach, pattern: problem.pattern || local.pattern, track: problem.track || local.track, visualizer: problem.visualizer || local.visualizer } : problem;
+  return local ? {
+    ...problem,
+    ...local,
+    starterCode: { ...problem.starterCode, ...local.starterCode },
+    runnerLanguages: problem.runnerLanguages,
+  } : problem;
 }
 
 export function mergeProblemLists(remoteProblems = []) {
@@ -522,7 +332,8 @@ export function getAllTracks(problems = problemBank) {
 
 export function getStoredSlugs(key) {
   try {
-    return JSON.parse(localStorage.getItem(key) || '[]');
+    const entries = JSON.parse(localStorage.getItem(key) || '[]');
+    return Array.isArray(entries) ? entries : [];
   } catch {
     return [];
   }

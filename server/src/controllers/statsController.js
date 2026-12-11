@@ -1,74 +1,54 @@
 import UserStats from '../models/UserStats.js';
-import Problem from '../models/Problem.js';
+import { getAcceptedSubmissions } from '../utils/acceptedSubmissions.js';
 
-const awardXP = async (stats, xp, problem) => {
-  stats.xp += xp;
-  stats.level = UserStats.computeLevel(stats.xp);
+const dayMs = 86400000;
 
-  stats.solvedCount += 1;
-  if (problem.difficulty === 'Easy') stats.easyCount += 1;
-  else if (problem.difficulty === 'Medium') stats.mediumCount += 1;
-  else if (problem.difficulty === 'Hard') stats.hardCount += 1;
-
-  const today = new Date().toISOString().split('T')[0];
-  const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
-
-  if (stats.lastSolvedDate === today) {
-    // Already solved today, no streak change.
-  } else if (stats.lastSolvedDate === yesterday) {
-    stats.streak += 1;
-    if (stats.streak > stats.longestStreak) stats.longestStreak = stats.streak;
-  } else {
-    stats.streak = 1;
-  }
-
-  stats.lastSolvedDate = today;
-
-  const earned = new Set(stats.badges);
-  if (stats.solvedCount >= 1) earned.add('first_solve');
-  if (stats.streak >= 3) earned.add('streak_3');
-  if (stats.streak >= 7) earned.add('streak_7');
-  if (stats.easyCount >= 5) earned.add('easy_5');
-  if (stats.mediumCount >= 5) earned.add('medium_5');
-  if (stats.hardCount >= 1) earned.add('hard_1');
-  if (stats.solvedCount >= 10) earned.add('problems_10');
-  if (stats.solvedCount >= 25) earned.add('problems_25');
-  stats.badges = [...earned];
-
-  await stats.save();
-  return stats;
-};
-
-export const getMyStats = async (req, res) => {
+export const getMyStats = async (req, res, next) => {
   try {
-    let stats = await UserStats.findOne({ userId: req.user.id });
-    if (!stats) {
-      stats = await UserStats.create({ userId: req.user.id });
+    const submissions = await getAcceptedSubmissions(req.user.id);
+    const solved = new Map();
+    const days = new Set();
+    for (const { problemId, createdAt } of submissions) {
+      if (problemId?.slug) solved.set(problemId.slug, problemId.difficulty);
+      days.add(Math.floor(createdAt.getTime() / dayMs));
+    }
+    const difficulties = [...solved.values()];
+    const xp = difficulties.reduce((total, difficulty) => total + UserStats.xpForDifficulty(difficulty), 0);
+    const level = UserStats.computeLevel(xp);
+    const today = Math.floor(Date.now() / dayMs);
+    let day = days.has(today) ? today : today - 1;
+    let streak = 0;
+    while (days.has(day)) {
+      streak += 1;
+      day -= 1;
     }
 
+    let longestStreak = 0;
+    let run = 0;
+    let previous;
+    for (const activeDay of [...days].sort((a, b) => a - b)) {
+      run = activeDay === previous + 1 ? run + 1 : 1;
+      longestStreak = Math.max(longestStreak, run);
+      previous = activeDay;
+    }
+    const easyCount = difficulties.filter((item) => item === 'Easy').length;
+    const mediumCount = difficulties.filter((item) => item === 'Medium').length;
+    const hardCount = difficulties.filter((item) => item === 'Hard').length;
+    const solvedCount = solved.size;
+    const badges = Object.entries({
+      first_solve: solvedCount >= 1, streak_3: longestStreak >= 3, streak_7: longestStreak >= 7,
+      easy_5: easyCount >= 5, medium_5: mediumCount >= 5, hard_1: hardCount >= 1,
+      problems_10: solvedCount >= 10, problems_25: solvedCount >= 25,
+    }).filter(([, earned]) => earned).map(([badge]) => badge);
+
     res.json({
-      ...stats.toObject(),
+      userId: req.user.id, xp, level, streak, longestStreak, solvedCount, easyCount, mediumCount, hardCount, badges,
+      lastSolvedDate: submissions[0]?.createdAt.toISOString().slice(0, 10) || '',
       allBadges: UserStats.BADGES,
       levels: UserStats.LEVELS,
-      nextLevel: UserStats.LEVELS.find((level) => level.minXP > stats.xp) || null,
+      nextLevel: UserStats.LEVELS.find((item) => item.minXP > xp) || null,
     });
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
-};
-
-export const awardForSolve = async (userId, problemSlug) => {
-  try {
-    const problem = await Problem.findOne({ slug: problemSlug });
-    if (!problem) return null;
-
-    let stats = await UserStats.findOne({ userId });
-    if (!stats) stats = await UserStats.create({ userId });
-
-    const xp = UserStats.xpForDifficulty(problem.difficulty);
-    return await awardXP(stats, xp, problem);
-  } catch (err) {
-    console.error('awardForSolve error:', err.message);
-    return null;
+  } catch (error) {
+    next(error);
   }
 };

@@ -1,7 +1,6 @@
 import Submission from '../models/Submission.js';
 import Problem from '../models/Problem.js';
-import { evaluateSubmission } from '../utils/judge.js';
-import { awardForSolve } from './statsController.js';
+import { evaluateSubmission, validSubmissionCode } from '../utils/judge.js';
 
 export const submitSolution = async (req, res) => {
   try {
@@ -9,9 +8,10 @@ export const submitSolution = async (req, res) => {
     if (!problem) return res.status(404).json({ message: 'Problem not found' });
 
     const { code, language = 'JavaScript' } = req.body;
-    if (!code) return res.status(400).json({ message: 'Code is required' });
+    if (!validSubmissionCode(code)) return res.status(400).json({ message: 'Enter between 1 and 25,000 characters of solution code.' });
 
-    const evaluation = evaluateSubmission(language, code, problem.functionName, problem.testCases);
+    const evaluation = await evaluateSubmission({ language, code, problem, submit: true });
+    if (evaluation.status === 'Runner Unavailable') return res.status(503).json(evaluation);
 
     const submission = await Submission.create({
       userId: req.user.id,
@@ -20,11 +20,6 @@ export const submitSolution = async (req, res) => {
       code,
       status: evaluation.status,
     });
-
-    // Award XP for first accepted solve (fire-and-forget, no await)
-    if (evaluation.status === 'Accepted') {
-      awardForSolve(req.user.id, req.params.slug).catch(() => {});
-    }
 
     res.status(201).json({ submission, ...evaluation });
   } catch (error) {

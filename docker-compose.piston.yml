@@ -1,0 +1,29 @@
+services:
+  piston:
+    image: ghcr.io/engineer-man/piston@sha256:2f66b7456189c4d713aa986d98eccd0b6ee16d26c7ec5f21b30e942756fd127a
+    privileged: true
+    cgroup: private
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:2000:2000"
+    volumes:
+      - piston_packages:/piston/packages
+    tmpfs:
+      - /tmp:exec
+    networks:
+      - judge
+
+  server:
+    environment:
+      PISTON_EXECUTE_URL: http://piston:2000/api/v2/execute
+      PISTON_JAVASCRIPT_VERSION: ${PISTON_JAVASCRIPT_VERSION:-20.11.1}
+      PISTON_PYTHON_VERSION: ${PISTON_PYTHON_VERSION:-3.12.0}
+    networks:
+      - default
+      - judge
+
+networks:
+  judge:
+
+volumes:
+  piston_packages:

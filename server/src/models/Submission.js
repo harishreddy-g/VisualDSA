@@ -5,7 +5,9 @@ const submissionSchema = new mongoose.Schema({
   problemId: { type: mongoose.Schema.Types.ObjectId, ref: 'Problem', required: true },
   language: { type: String, required: true },
   code: { type: String, required: true },
-  status: { type: String, enum: ['Accepted', 'Wrong Answer', 'Pending'], default: 'Pending' },
+  status: { type: String, enum: ['Accepted', 'Wrong Answer', 'Pending', 'Compile Error', 'Runtime Error', 'Time Limit Exceeded'], default: 'Pending' },
 }, { timestamps: true });
+
+submissionSchema.index({ userId: 1, status: 1, createdAt: -1 });
 
 export default mongoose.model('Submission', submissionSchema);

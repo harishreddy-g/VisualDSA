@@ -1,13 +1,33 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowRight, GitBranch, Layers, ListTree, Network, Rows3, Search, Waypoints } from 'lucide-react';
+import { ArrowRight, GitBranch, Hash, Layers, ListTree, MoveHorizontal, Network, Rows3, Search, Waypoints } from 'lucide-react';
 import { problemBank } from '../data/problemBank';
 import { sortingInfo } from '../utils/visualizers';
+import { arraysLesson, getProblemLesson, stackLesson, twoPointersLesson } from '../data/guidedLessons';
 
 const labs = [
   {
+    title: 'Hash Map',
+    href: arraysLesson.path,
+    icon: Hash,
+    accent: 'text-cyan-300',
+    description: 'Follow each complement lookup and map update in Two Sum.',
+    operations: ['Lookup', 'Insert', 'Return indices'],
+    relatedTags: ['Hash Table'],
+  },
+  {
+    title: 'Two Pointers',
+    href: twoPointersLesson.path,
+    icon: MoveHorizontal,
+    accent: 'text-cyan-300',
+    description: 'See both indices move inward as Valid Palindrome compares letters and digits.',
+    operations: ['Skip', 'Compare', 'Move inward'],
+    relatedTags: ['Two Pointers'],
+  },
+  {
     title: 'Sorting',
     href: '/visualizers/sorting',
+    lesson: getProblemLesson('sort-an-array').path,
     icon: Rows3,
     accent: 'text-cyan-300',
     description: 'Compare, swap, partition, and merge arrays step by step.',
@@ -17,6 +37,7 @@ const labs = [
   {
     title: 'Searching',
     href: '/visualizers/searching',
+    lesson: getProblemLesson('binary-search').path,
     icon: Search,
     accent: 'text-emerald-300',
     description: 'Watch linear and binary search narrow the candidate space.',
@@ -26,6 +47,7 @@ const labs = [
   {
     title: 'Linked List',
     href: '/visualizers/linked-list',
+    lesson: getProblemLesson('merge-two-sorted-lists').path,
     icon: GitBranch,
     accent: 'text-amber-300',
     description: 'Insert, delete, and search nodes while tracking head and tail.',
@@ -35,6 +57,7 @@ const labs = [
   {
     title: 'Stack',
     href: '/visualizers/stack',
+    lesson: stackLesson.path,
     icon: Layers,
     accent: 'text-violet-300',
     description: 'Practice last-in-first-out behavior with push, pop, and peek.',
@@ -44,15 +67,17 @@ const labs = [
   {
     title: 'Queue',
     href: '/visualizers/queue',
+    lesson: getProblemLesson('queue-commands').path,
     icon: Waypoints,
     accent: 'text-sky-300',
     description: 'Trace first-in-first-out operations from front to rear.',
     operations: ['Enqueue', 'Dequeue', 'Front', 'Rear'],
-    relatedTags: ['Queue', 'Sliding Window'],
+    relatedTags: ['Queue'],
   },
   {
     title: 'Trees',
     href: '/visualizers/trees',
+    lesson: getProblemLesson('invert-binary-tree').path,
     icon: ListTree,
     accent: 'text-lime-300',
     description: 'Build a BST and inspect traversal order in real time.',
@@ -62,11 +87,21 @@ const labs = [
   {
     title: 'Graphs',
     href: '/visualizers/graphs',
+    lesson: getProblemLesson('number-of-islands').path,
     icon: Network,
     accent: 'text-rose-300',
     description: 'Create nodes and edges, then animate BFS and DFS.',
     operations: ['BFS', 'DFS', 'Directed Mode', 'Weighted Edges'],
     relatedTags: ['Graph', 'DFS', 'BFS'],
+  },
+  {
+    title: 'Tries',
+    href: getProblemLesson('trie-queries').path,
+    icon: GitBranch,
+    accent: 'text-violet-300',
+    description: 'Watch prefixes grow and see which nodes complete a word.',
+    operations: ['Insert', 'Search', 'Starts with'],
+    relatedTags: ['Trie'],
   },
 ];
 
@@ -124,8 +159,9 @@ export default function VisualizerLabPage() {
                   {relatedProblems.length === 0 && <p className="text-sm text-slate-600">No linked problems yet.</p>}
                 </div>
               </div>
+              {lab.lesson && <Link to={lab.lesson} className="mt-4 text-sm font-semibold text-cyan-200 hover:text-white">Open guided lesson</Link>}
               <Link to={lab.href} className="mt-5 inline-flex items-center justify-center gap-2 rounded-lg bg-cyan-400 px-4 py-2 text-sm font-bold text-slate-950">
-                Open lab <ArrowRight size={15} />
+                {lab.href.startsWith('/learn/') ? 'Open guided lesson' : 'Open lab'} <ArrowRight size={15} />
               </Link>
             </motion.article>
           );

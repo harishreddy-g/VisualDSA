@@ -1,0 +1,15 @@
+export const lessonProgressFields = {
+  'arrays-hashing': 'arraysHashingLessonTraced',
+  'two-pointers': 'twoPointersLessonTraced',
+  stack: 'stackLessonTraced',
+  'binary-search': 'binarySearchLessonTraced',
+  'linear-search': 'linearSearchLessonTraced',
+  sorting: 'sortingLessonTraced',
+  'linked-list': 'linkedListLessonTraced',
+  'stack-commands': 'stackCommandsLessonTraced',
+  'minimum-bracket-insertions': 'bracketInsertionsLessonTraced',
+  queue: 'queueLessonTraced',
+  graphs: 'graphsLessonTraced',
+  trees: 'treesLessonTraced',
+  tries: 'triesLessonTraced',
+};

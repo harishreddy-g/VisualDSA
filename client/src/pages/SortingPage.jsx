@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, BarChart3 } from 'lucide-react';
 import { randomArray, sortingInfo } from '../utils/visualizers';
+import { getProblemLesson } from '../data/guidedLessons';
 
 export default function SortingPage() {
   const algorithms = Object.keys(sortingInfo);
@@ -13,6 +14,7 @@ export default function SortingPage() {
         <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-400">
           Open a dedicated animation for comparisons, swaps, partitions, and merges.
         </p>
+        <Link to={getProblemLesson('sort-an-array').path} className="mt-3 inline-flex text-sm font-semibold text-cyan-200 hover:text-white">Open the guided sorting lesson and practice problem</Link>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

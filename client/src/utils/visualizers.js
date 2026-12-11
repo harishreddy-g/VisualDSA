@@ -1,3 +1,5 @@
+import { binarySearch } from './searchTrace.js';
+
 export const sortingInfo = {
   'Bubble Sort': { complexity: 'O(n^2)', space: 'O(1)', pseudocode: ['for i = 0 to n-1', '  for j = 0 to n-i-2', '    if a[j] > a[j+1]', '      swap(a[j], a[j+1])'] },
   'Selection Sort': { complexity: 'O(n^2)', space: 'O(1)', pseudocode: ['for i = 0 to n-1', '  minIndex = i', '  for j = i+1 to n-1', '    if a[j] < a[minIndex]', '      minIndex = j', '  swap(a[i], a[minIndex])'] },
@@ -234,16 +236,11 @@ export function generateSearchSteps(type, target, array) {
       if (arr[i] === target) break;
     }
   } else {
-    let left = 0;
-    let right = arr.length - 1;
-    while (left <= right) {
-      const mid = Math.floor((left + right) / 2);
+    binarySearch(arr, target, ({ phase, mid, low, high, value }) => {
+      if (phase !== 'compare') return;
       comparisons += 1;
-      steps.push({ index: mid, current: arr[mid], target, found: arr[mid] === target, comparisons, left, right, explanation: `Check middle element ${arr[mid]} at index ${mid}.` });
-      if (arr[mid] === target) break;
-      if (arr[mid] < target) left = mid + 1;
-      else right = mid - 1;
-    }
+      steps.push({ index: mid, current: value, target, found: value === target, comparisons, left: low, right: high, explanation: `Check middle element ${value} at index ${mid}.` });
+    });
   }
 
   return steps;

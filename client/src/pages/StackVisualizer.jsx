@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { generateStackSteps, stackInfo } from '../utils/visualizers';
+import { stackLesson } from '../data/guidedLessons';
 
 export default function StackVisualizer() {
   const [stack, setStack] = useState([12, 27, 41]);
@@ -7,7 +9,8 @@ export default function StackVisualizer() {
   const [message, setMessage] = useState('Push values onto the stack to see the top element update.');
 
   const push = () => {
-    const item = Number(value) || Math.floor(Math.random() * 90 + 10);
+    const item = value.trim() === '' ? Math.floor(Math.random() * 90 + 10) : Number(value);
+    if (!Number.isFinite(item)) return setMessage('Enter a number to push onto the stack.');
     const step = generateStackSteps('Push', stack, item)[0];
     setStack(step.stack);
     setMessage(`Pushed ${item} onto the stack. ${step.message}`);
@@ -29,13 +32,14 @@ export default function StackVisualizer() {
   return (
     <section className="space-y-6">
       <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-6">
-        <h2 className="text-3xl font-bold text-white">Stack Visualizer</h2>
+        <h1 className="text-3xl font-bold text-white">Stack Visualizer</h1>
         <p className="mt-2 text-slate-300">Push, pop, and peek operations update the live stack container.</p>
+        <Link to={stackLesson.path} className="mt-4 inline-flex text-sm font-semibold text-cyan-200 hover:text-white">Trace the Valid Parentheses problem →</Link>
       </div>
       <div className="grid gap-6 xl:grid-cols-[1fr_0.8fr]">
         <article className="rounded-lg border border-slate-800 bg-slate-900/80 p-6">
           <div className="mb-4 flex flex-wrap gap-3">
-            <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="Value" className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-sm text-slate-100" />
+            <input value={value} onChange={(e) => setValue(e.target.value)} aria-label="Stack value" type="number" placeholder="Value" className="min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-sm text-slate-100" />
             <button onClick={push} className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-semibold text-slate-950">Push</button>
             <button onClick={pop} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Pop</button>
             <button onClick={peek} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Peek</button>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -22,9 +22,17 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '../config/api';
 import CodeEditor from '../components/CodeEditor';
+import TwoSumInputs from '../components/TwoSumInputs';
 import { useToast } from '../context/ToastContext';
+import { algorithmLessons, arraysLesson, getProblemLesson, stackLesson, supplementalLessons, twoPointersLesson } from '../data/guidedLessons';
 import { getLocalProblem, getStoredSlugs, mergeProblemData, setStoredSlugs } from '../data/problemBank';
 import { createLocalAnalysis, runJavaScriptLocally } from '../utils/localJudge';
+import { getLearnerSolvedSlugs, mergeSubmissionHistory, readSubmissions, saveOnlineSolve, saveSubmission } from '../utils/learningProgress';
+import { evaluateBrackets, isValidBracketInput } from '../utils/brackets';
+import { evaluatePalindrome, isValidPalindromeInput } from '../utils/palindromeTrace';
+import { buildTwoSumCase } from '../utils/twoSumTrace';
+import { binarySearch, parseSearchInput } from '../utils/searchTrace';
+import { palindromeMaxLength } from '../../../shared/validPalindrome.mjs';
 
 const difficultyStyles = {
   Easy: 'text-emerald-300 bg-emerald-400/10 border-emerald-400/30',
@@ -35,7 +43,31 @@ const difficultyStyles = {
 const statusStyles = {
   Accepted: 'text-emerald-300',
   'Wrong Answer': 'text-rose-300',
-  Pending: 'text-amber-300',
+  'Runtime Error': 'text-rose-300',
+  'Compile Error': 'text-rose-300',
+  'Time Limit Exceeded': 'text-amber-300',
+  'Runner Unavailable': 'text-amber-300',
+};
+
+const stringCustomTests = {
+  [stackLesson.problemSlug]: {
+    label: 'Custom bracket string',
+    initialValue: '({[]})',
+    maxLength: 10_000,
+    isValid: isValidBracketInput,
+    evaluate: evaluateBrackets,
+    error: 'Enter a bracket string containing 1–10,000 characters.',
+    hint: 'Try an unmatched opening, a close with an empty stack, or a mismatched pair.',
+  },
+  [twoPointersLesson.problemSlug]: {
+    label: 'Custom string',
+    initialValue: 'A,b!b,a',
+    maxLength: palindromeMaxLength,
+    isValid: isValidPalindromeInput,
+    evaluate: evaluatePalindrome,
+    error: 'Enter 1–200,000 printable ASCII characters. Spaces are allowed.',
+    hint: 'Try mixed case, digits, and a string containing only spaces or punctuation.',
+  },
 };
 
 function complexityClass(value = '') {
@@ -56,20 +88,6 @@ function renderDescription(text = '') {
       )}
     </p>
   ));
-}
-
-function readSubmissions(slug) {
-  try {
-    return JSON.parse(localStorage.getItem(`submissions:${slug}`) || '[]');
-  } catch {
-    return [];
-  }
-}
-
-function writeSubmission(slug, submission) {
-  const next = [submission, ...readSubmissions(slug)].slice(0, 20);
-  localStorage.setItem(`submissions:${slug}`, JSON.stringify(next));
-  return next;
 }
 
 function InterviewTimer({ onExpire }) {
@@ -106,7 +124,7 @@ function InterviewTimer({ onExpire }) {
     <div className={`flex h-9 items-center gap-2 rounded-lg border px-3 font-mono text-sm font-bold ${urgent ? 'border-rose-500/40 bg-rose-500/10 text-rose-300' : 'border-slate-700 bg-slate-900 text-slate-200'}`}>
       <Timer size={14} />
       {minutes}:{secs}
-      <button onClick={() => setRunning((value) => !value)} className="text-slate-400 hover:text-white">
+      <button onClick={() => setRunning((value) => !value)} aria-label={running ? 'Pause timer' : 'Start timer'} disabled={seconds === 0} className="text-slate-400 hover:text-white disabled:opacity-50">
         {running ? <TimerOff size={13} /> : <Timer size={13} />}
       </button>
     </div>
@@ -116,11 +134,15 @@ function InterviewTimer({ onExpire }) {
 export default function ProblemDetailPage() {
   const { slug } = useParams();
   const toast = useToast();
-  const [problem, setProblem] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [problem, setProblem] = useState(() => getLocalProblem(slug));
+  const [loading, setLoading] = useState(!problem);
   const [language, setLanguage] = useState('JavaScript');
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(() => localStorage.getItem(`draft:${slug}:JavaScript`));
   const [activeTab, setActiveTab] = useState('description');
+  const [mobilePane, setMobilePane] = useState('problem');
+  const [paneWidth, setPaneWidth] = useState(44);
+  const splitGrid = useRef(null);
+  const execution = useRef(null);
   const [results, setResults] = useState(null);
   const [running, setRunning] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -129,59 +151,73 @@ export default function ProblemDetailPage() {
   const [hintCount, setHintCount] = useState(1);
   const [submissions, setSubmissions] = useState(() => readSubmissions(slug));
   const [bookmarks, setBookmarks] = useState(() => getStoredSlugs('bookmarks'));
-  const [solvedSlugs, setSolvedSlugs] = useState(() => getStoredSlugs('solvedProblems'));
+  const [testMode, setTestMode] = useState('samples');
+  const stringTest = stringCustomTests[slug];
+  const [customInput, setCustomInput] = useState(stringTest?.initialValue || '');
+  const [customNumbers, setCustomNumbers] = useState(() => ({ numbers: slug === 'binary-search' ? '-1, 0, 3, 5, 9, 12' : '2, 7, 11, 15', target: '9' }));
+  const [customJson, setCustomJson] = useState(() => JSON.stringify(getLocalProblem(slug)?.testCases?.[0]?.input || {}));
+  const [inputError, setInputError] = useState('');
+  const [browserSubmission, setBrowserSubmission] = useState(false);
 
-  const draftKey = problem ? `draft:${slug}:${language}` : '';
-  const languages = useMemo(() => problem?.languages || ['JavaScript', 'Java', 'C', 'C++', 'Python'], [problem]);
+  const localTests = problem?.testCases || [];
+  const onlineLanguages = problem?.runnerLanguages || [];
+  const languages = [...new Set([...(localTests.length ? ['JavaScript'] : []), ...onlineLanguages])]
+    .filter((item) => problem?.starterCode?.[item]);
+  const currentLanguage = languages.includes(language) ? language : languages[0] || language;
+  const solution = currentLanguage === language && code !== null ? code : localStorage.getItem(`draft:${slug}:${currentLanguage}`) ?? problem?.starterCode?.[currentLanguage] ?? '';
+  const busy = running || submitting;
+  const lesson = getProblemLesson(slug);
+  const isTwoSum = slug === arraysLesson.problemSlug;
+  const isBinary = slug === 'binary-search';
+  const usesStructuredInput = !isBinary && (algorithmLessons.includes(lesson) || supplementalLessons.includes(lesson));
+  const useBrowserRunner = currentLanguage === 'JavaScript' && localTests.length > 0;
+  const canUseCustom = Boolean(isTwoSum || isBinary || stringTest || usesStructuredInput) && useBrowserRunner;
+  const canChooseSubmissionMode = useBrowserRunner && Boolean(localStorage.getItem('token')) && onlineLanguages.includes(currentLanguage);
   const isBookmarked = bookmarks.includes(slug);
-  const isSolved = solvedSlugs.includes(slug);
+  const isSolved = getLearnerSolvedSlugs().includes(slug);
+  const token = localStorage.getItem('token');
 
   useEffect(() => {
-    let alive = true;
-    setLoading(true);
-    setResults(null);
-    setAnalysis(null);
-    setHintCount(1);
-    setSubmissions(readSubmissions(slug));
-
-    apiFetch(`/problems/${slug}`)
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4000);
+    let mounted = true;
+    apiFetch(`/problems/${slug}`, { signal: controller.signal })
       .then((remoteProblem) => {
-        if (alive) setProblem(mergeProblemData(remoteProblem));
+        if (mounted && remoteProblem?.slug === slug) setProblem(mergeProblemData(remoteProblem));
       })
-      .catch(() => {
-        const localProblem = getLocalProblem(slug);
-        if (alive) setProblem(localProblem);
-        if (!localProblem) toast.error('Problem not found.');
-      })
+      .catch(() => {})
       .finally(() => {
-        if (alive) setLoading(false);
+        clearTimeout(timeout);
+        if (mounted) setLoading(false);
       });
 
     return () => {
-      alive = false;
+      mounted = false;
+      clearTimeout(timeout);
+      controller.abort();
+      execution.current?.abort();
     };
-  }, [slug, toast]);
-
-  useEffect(() => {
-    if (!problem) return;
-    const nextDraftKey = `draft:${slug}:${language}`;
-    const savedDraft = localStorage.getItem(nextDraftKey);
-    setCode(savedDraft || problem.starterCode?.[language] || problem.starterCode?.JavaScript || '');
-  }, [language, problem, slug]);
-
-  useEffect(() => {
-    if (!draftKey || !code) return;
-    localStorage.setItem(draftKey, code);
-  }, [code, draftKey]);
-
-  const markSolved = useCallback(() => {
-    setSolvedSlugs((current) => {
-      if (current.includes(slug)) return current;
-      const next = [...current, slug];
-      setStoredSlugs('solvedProblems', next);
-      return next;
-    });
   }, [slug]);
+
+  useEffect(() => {
+    if (!token || !problem?._id) {
+      setSubmissions(readSubmissions(slug));
+      return undefined;
+    }
+    const controller = new AbortController();
+    apiFetch(`/problems/${slug}/submissions`, { signal: controller.signal }).then((entries) => {
+      if (controller.signal.aborted || token !== localStorage.getItem('token') || !Array.isArray(entries)) return;
+      const online = entries.map((entry) => ({ ...entry, source: 'api' }));
+      setSubmissions((current) => mergeSubmissionHistory(current, online, readSubmissions(slug)));
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [problem?._id, slug, token]);
+
+  function changeCode(value) {
+    if (language !== currentLanguage) setLanguage(currentLanguage);
+    setCode(value);
+    localStorage.setItem(`draft:${slug}:${currentLanguage}`, value);
+  }
 
   const toggleBookmark = () => {
     setBookmarks((current) => {
@@ -192,57 +228,97 @@ export default function ProblemDetailPage() {
     });
   };
 
-  const executeCode = useCallback(async ({ submit = false } = {}) => {
-    if (!problem) return null;
+  const executeCode = async ({ submit = false, practice = browserSubmission } = {}) => {
+    if (!problem || execution.current || !solution.trim() || !languages.length) return;
+    const custom = !submit && canUseCustom && testMode === 'custom';
+    setInputError('');
+    const controller = new AbortController();
+    execution.current = controller;
     const setBusy = submit ? setSubmitting : setRunning;
     setBusy(true);
+    setResults(null);
+    setMobilePane('results');
+    let canRetryInBrowser = false;
 
     try {
+      let customCase;
+      if (custom) {
+        let checked;
+        if (isTwoSum) checked = buildTwoSumCase(customNumbers.numbers, customNumbers.target);
+        else if (isBinary) {
+          const parsed = parseSearchInput(customNumbers.numbers, customNumbers.target, 10_000);
+          checked = parsed.error ? parsed : { testCase: { input: parsed.input, expected: binarySearch(parsed.input.nums, parsed.input.target) } };
+        } else if (usesStructuredInput) {
+          const { buildWalkthroughCase } = await import('../utils/algorithmWalkthroughs');
+          checked = buildWalkthroughCase(slug, customJson);
+        } else if (stringTest.isValid(customInput)) {
+          checked = { testCase: { input: { s: customInput }, expected: stringTest.evaluate(customInput) } };
+        } else checked = { error: stringTest.error };
+        if (controller.signal.aborted) return;
+        if (checked.error) {
+          setInputError(checked.error);
+          return;
+        }
+        customCase = checked.testCase;
+      }
+      const submissionToken = localStorage.getItem('token');
+      const signedIn = Boolean(submissionToken);
+      const serverSupportsLanguage = onlineLanguages.includes(currentLanguage);
+      const useServer = !custom && serverSupportsLanguage && (!useBrowserRunner || (submit && signedIn && !practice));
+      canRetryInBrowser = submit && useServer && useBrowserRunner;
       let data;
-      try {
+      if (useServer && submit && !signedIn) {
+        data = { status: 'Runner Unavailable', message: 'Sign in to submit this language. You can still run the sample tests.', results: [] };
+      } else if (useServer) {
         data = await apiFetch(`/problems/${slug}/${submit ? 'submit' : 'run'}`, {
           method: 'POST',
-          body: JSON.stringify({ code, language }),
+          body: JSON.stringify({ code: solution, language: currentLanguage }),
+          signal: controller.signal,
         });
-      } catch {
-        if (language !== 'JavaScript') {
-          data = {
-            status: 'Pending',
-            message: 'Submission accepted for review. JavaScript runs locally in this demo, and the other supported languages are queued for manual/API validation.',
-            results: [],
-            source: 'local',
-          };
-        } else {
-          data = runJavaScriptLocally(code, problem.functionName, problem.testCases || []);
+      } else {
+        const testCases = custom ? [customCase]
+          : submit ? localTests : localTests.slice(0, problem.sampleCount);
+        data = await runJavaScriptLocally(solution, problem.functionName, testCases, { compare: problem.comparison, signal: controller.signal });
+        if (submit && data.results.length) {
+          const passed = data.results.filter((result) => result.passed).length;
+          data.message = `${passed} of ${data.results.length} practice checks passed on this device.`;
+          if (data.status === 'Wrong Answer') {
+            if (isTwoSum) data.message += ' Check duplicate values, negative numbers, and pairs that include index zero.';
+            else if (stringTest) data.message += ` ${stringTest.hint}`;
+          }
+          data.results = [];
         }
       }
 
-      setResults(data);
-      if (submit) {
-        const nextSubmissions = writeSubmission(slug, {
-          id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}`,
+      if (controller.signal.aborted || (useServer && submit && submissionToken !== localStorage.getItem('token'))) return;
+      const kind = submit ? 'submission' : custom ? 'custom' : 'samples';
+      setResults({ ...data, kind, canRetryInBrowser: canRetryInBrowser && data.status === 'Runner Unavailable' });
+      if (submit && data.status !== 'Runner Unavailable') {
+        const entry = {
+          id: data.submission?._id || (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}`),
           status: data.status,
-          language,
-          createdAt: new Date().toISOString(),
+          language: currentLanguage,
+          createdAt: data.submission?.createdAt || new Date().toISOString(),
           source: data.source || 'api',
-        });
-        setSubmissions(nextSubmissions);
+        };
+        if (entry.source === 'local') saveSubmission(slug, entry);
+        if (entry.status === 'Accepted') {
+          if (entry.source === 'local') setStoredSlugs('solvedProblems', [...getStoredSlugs('solvedProblems'), slug]);
+          else saveOnlineSolve(slug, entry.createdAt);
+        }
+        setSubmissions((current) => mergeSubmissionHistory([entry], current));
       }
 
-      if (data.status === 'Accepted') {
-        if (submit) markSolved();
-        toast.success(submit ? 'Accepted. Progress updated.' : 'All visible tests passed.');
-      } else if (data.status === 'Pending') {
-        toast.info(data.message || 'Execution is pending.');
-      } else {
-        toast.warning(data.message || 'Some tests failed.');
+      if (submit && data.status === 'Accepted') {
+        toast.success('Accepted. Progress saved.');
       }
-
-      return data;
+    } catch (error) {
+      if (!controller.signal.aborted) setResults({ status: 'Runner Unavailable', message: error.message, kind: submit ? 'submission' : 'samples', results: [], canRetryInBrowser });
     } finally {
-      setBusy(false);
+      if (!controller.signal.aborted) setBusy(false);
+      execution.current = null;
     }
-  }, [code, language, markSolved, problem, slug, toast]);
+  };
 
   const analyzeCode = async () => {
     if (!problem) return;
@@ -251,7 +327,7 @@ export default function ProblemDetailPage() {
     try {
       const remote = await apiFetch(`/problems/${slug}/analyze`, {
         method: 'POST',
-        body: JSON.stringify({ code, language }),
+        body: JSON.stringify({ code: solution, language: currentLanguage }),
       });
       setAnalysis(remote);
     } catch {
@@ -267,9 +343,8 @@ export default function ProblemDetailPage() {
   };
 
   const onTimerExpire = useCallback(() => {
-    toast.warning('Time is up. Submitting current code.');
-    executeCode({ submit: true });
-  }, [executeCode, toast]);
+    toast.warning('Time is up. Your draft is saved.');
+  }, [toast]);
 
   if (loading) {
     return (
@@ -298,6 +373,7 @@ export default function ProblemDetailPage() {
   const passedCount = results?.results?.filter((result) => result.passed).length ?? 0;
   const totalCount = results?.results?.length ?? 0;
   const visibleHints = (problem.hints || []).slice(0, hintCount);
+  const resultLabel = results?.status === 'Accepted' && results.kind !== 'submission' ? 'Tests passed' : results?.status;
   const tabs = [
     { id: 'description', label: 'Description' },
     { id: 'approach', label: 'Approach' },
@@ -306,17 +382,17 @@ export default function ProblemDetailPage() {
   ];
 
   return (
-    <section className="min-h-[calc(100vh-6rem)] overflow-hidden rounded-lg border border-slate-800 bg-slate-950">
+    <section className="min-h-[calc(100vh-6rem)] overflow-clip rounded-lg border border-slate-800 bg-slate-950">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-950 px-4 py-3">
         <div className="flex min-w-0 items-center gap-3">
-          <Link to="/problems" className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-800 text-slate-300 hover:text-white">
+          <Link to="/problems" aria-label="Back to problems" className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-800 text-slate-300 hover:text-white">
             <ArrowLeft size={15} />
           </Link>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h1 className="truncate text-base font-bold text-white">{problem.title}</h1>
-              {isSolved && <CheckCircle2 size={15} className="shrink-0 text-emerald-400" />}
-              <button onClick={toggleBookmark} className="text-slate-500 hover:text-amber-300">
+              {isSolved && <span className="flex items-center gap-1 text-xs text-emerald-300"><CheckCircle2 size={15} /> Solved</span>}
+              <button onClick={toggleBookmark} aria-label="Bookmark problem" aria-pressed={isBookmarked} className="grid h-8 w-8 shrink-0 place-items-center rounded text-slate-400 hover:text-amber-300">
                 {isBookmarked ? <BookmarkCheck size={15} className="text-amber-300" /> : <Bookmark size={15} />}
               </button>
             </div>
@@ -328,36 +404,36 @@ export default function ProblemDetailPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <InterviewTimer onExpire={onTimerExpire} />
-          <button onClick={analyzeCode} disabled={analysisLoading} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-violet-500/40 bg-violet-500/10 px-3 text-sm font-semibold text-violet-200 disabled:opacity-60">
+          {lesson && <Link to={lesson.path} className="min-h-9 rounded-lg border border-slate-700 px-3 py-2 text-sm font-semibold text-cyan-200 hover:bg-slate-900">{lesson.label}</Link>}
+          <div className="hidden sm:block"><InterviewTimer onExpire={onTimerExpire} /></div>
+          <button onClick={() => { setMobilePane('problem'); analyzeCode(); }} disabled={analysisLoading} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-violet-500/40 bg-violet-500/10 px-3 text-sm font-semibold text-violet-200 disabled:opacity-60">
             {analysisLoading ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />}
             Analyze
           </button>
-          <button onClick={revealHint} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 text-sm font-semibold text-cyan-200">
+          <button onClick={() => { setMobilePane('problem'); setActiveTab('hints'); }} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 text-sm font-semibold text-cyan-200">
             <Sparkles size={14} />
             Hint
-          </button>
-          <button onClick={() => executeCode()} disabled={running} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-700 px-3 text-sm font-semibold text-slate-100 hover:bg-slate-900 disabled:opacity-60">
-            {running ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
-            Run
-          </button>
-          <button onClick={() => executeCode({ submit: true })} disabled={submitting} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-400 px-3 text-sm font-bold text-slate-950 disabled:opacity-60">
-            {submitting ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
-            Submit
           </button>
         </div>
       </div>
 
-      <div className="grid lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
-        <div className="max-h-none overflow-y-auto border-b border-slate-800 bg-slate-900/50 lg:max-h-[calc(100vh-10rem)] lg:border-b-0 lg:border-r">
+      <nav aria-label="Workspace panels" className="sticky top-[57px] z-20 grid grid-cols-3 gap-1 border-b border-slate-800 bg-slate-950 p-2 lg:hidden">
+        {Object.entries({ problem: 'Problem', code: 'Code', results: 'Results' }).map(([pane, label]) => (
+          <button type="button" key={pane} aria-pressed={mobilePane === pane} aria-controls={`workspace-${pane}`} onClick={() => setMobilePane(pane)} className="min-h-10 rounded-md px-2 text-sm font-semibold text-slate-300 aria-pressed:bg-slate-800 aria-pressed:text-white">{label}</button>
+        ))}
+      </nav>
+
+      <div ref={splitGrid} style={{ '--problem-pane-width': `${paneWidth}%` }} className="grid lg:grid-cols-[minmax(0,var(--problem-pane-width))_8px_minmax(0,1fr)]">
+        <div id="workspace-problem" className={`${mobilePane === 'problem' ? 'block' : 'hidden'} min-w-0 border-b border-slate-800 bg-slate-900/50 lg:block lg:max-h-[calc(100vh-9rem)] lg:overflow-y-auto lg:border-b-0`}>
           <div className="sticky top-0 z-10 border-b border-slate-800 bg-slate-950/95 p-2 backdrop-blur">
-            <div className="flex gap-1 overflow-x-auto rounded-lg border border-slate-800 bg-slate-950 p-1">
+            <div className="flex flex-wrap gap-1 rounded-lg border border-slate-800 bg-slate-950 p-1">
               {tabs.map((tab) => (
                 <button
                   key={tab.id}
+                  aria-pressed={activeTab === tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`min-w-28 flex-1 rounded-md px-3 py-2 text-xs font-bold transition ${
-                    activeTab === tab.id ? 'bg-slate-800 text-white' : 'text-slate-500 hover:text-slate-300'
+                  className={`min-h-9 flex-1 rounded-md px-2 py-2 text-xs font-bold transition ${
+                    activeTab === tab.id ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
                   {tab.label}
@@ -366,7 +442,7 @@ export default function ProblemDetailPage() {
             </div>
           </div>
 
-          <div className="p-5">
+          <div className="p-4 sm:p-5">
             <AnimatePresence mode="wait">
               {activeTab === 'description' && (
                 <motion.div key="description" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
@@ -381,7 +457,7 @@ export default function ProblemDetailPage() {
                   {(problem.examples || []).map((example, index) => (
                     <div key={index} className="mb-4 overflow-hidden rounded-lg border border-slate-800 bg-slate-950">
                       <div className="border-b border-slate-800 px-4 py-2 text-xs font-bold uppercase tracking-wider text-slate-500">Example {index + 1}</div>
-                      <div className="space-y-2 p-4 font-mono text-sm">
+                      <div className="space-y-2 break-words p-4 font-mono text-sm">
                         <p><span className="text-slate-500">Input: </span><span className="text-slate-200">{example.input}</span></p>
                         <p><span className="text-slate-500">Output: </span><span className="text-emerald-300">{example.output}</span></p>
                         {example.explanation && <p className="text-xs leading-5 text-slate-500">Explanation: {example.explanation}</p>}
@@ -430,9 +506,9 @@ export default function ProblemDetailPage() {
                       </div>
                       {analysis?.codeReview && (
                         <div className="rounded-lg border border-violet-400/20 bg-violet-400/5 p-4">
-                          <div className="mb-2 flex items-center gap-2 text-sm font-bold text-violet-200">
+                        <div className="mb-2 flex items-center gap-2 text-sm font-bold text-violet-200">
                             <BarChart2 size={14} />
-                            Code review
+                          {analysis.source === 'local' ? 'What to check' : 'Code review'}
                           </div>
                           <p className="text-sm leading-6 text-slate-300">{analysis.codeReview}</p>
                         </div>
@@ -475,7 +551,7 @@ export default function ProblemDetailPage() {
                       </div>
                       <p className="mt-2 flex items-center gap-1 text-xs text-slate-500">
                         <Clock size={11} />
-                        {new Date(submission.createdAt).toLocaleString()} - {submission.source || 'local'}
+                        {new Date(submission.createdAt).toLocaleString()} · {submission.source === 'api' ? 'Online judge' : 'This device'}
                       </p>
                     </div>
                   ))}
@@ -485,46 +561,110 @@ export default function ProblemDetailPage() {
           </div>
         </div>
 
-        <div className="flex min-h-[620px] flex-col bg-[#0d1117]">
-          <div className="flex items-center justify-between border-b border-slate-800 px-4 py-2.5">
+        <div
+          role="separator"
+          aria-label="Resize problem and code panes"
+          aria-orientation="vertical"
+          aria-valuemin={30}
+          aria-valuemax={65}
+          aria-valuenow={paneWidth}
+          tabIndex={0}
+          className="hidden cursor-col-resize touch-none border-x border-slate-800 bg-slate-900 hover:bg-cyan-500/50 focus:bg-cyan-500/50 lg:block"
+          onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
+          onPointerMove={(event) => {
+            if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+            const rect = splitGrid.current.getBoundingClientRect();
+            setPaneWidth(Math.round(Math.max(30, Math.min(65, (event.clientX - rect.left) / rect.width * 100))));
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+            event.preventDefault();
+            setPaneWidth((width) => Math.max(30, Math.min(65, width + (event.key === 'ArrowLeft' ? -2 : 2))));
+          }}
+        />
+
+        <div className={`${mobilePane === 'problem' ? 'hidden' : 'flex'} min-w-0 flex-col bg-[#0d1117] lg:flex`}>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-3 py-2.5 sm:px-4">
             <div className="relative">
-              <select value={language} onChange={(event) => setLanguage(event.target.value)} className="h-9 appearance-none rounded-lg border border-slate-700 bg-slate-900 py-1.5 pl-3 pr-8 text-sm font-semibold text-slate-100 outline-none focus:border-cyan-500">
+              <select aria-label="Language" disabled={busy || !languages.length} value={currentLanguage} onChange={(event) => { setLanguage(event.target.value); setCode(null); setResults(null); }} className="h-10 appearance-none rounded-lg border border-slate-700 bg-slate-900 py-1.5 pl-3 pr-8 text-sm font-semibold text-slate-100">
+                {!languages.length && <option value={currentLanguage}>No runner available</option>}
                 {languages.map((item) => <option key={item} value={item}>{item}</option>)}
               </select>
               <ChevronDown size={13} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
             </div>
-            <span className="text-xs text-slate-600">{language === 'JavaScript' ? 'Runnable locally' : 'Template only without API judge'}</span>
+            <div className="flex gap-2">
+              <button onClick={() => executeCode()} disabled={busy || !languages.length || !solution.trim()} className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-700 px-3 text-sm font-semibold text-slate-100 hover:bg-slate-900 disabled:opacity-50">
+                {running ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
+                Run
+              </button>
+              <button onClick={() => executeCode({ submit: true })} disabled={busy || !languages.length || !solution.trim()} className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-emerald-300 px-3 text-sm font-bold text-slate-950 disabled:opacity-50">
+                {submitting ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
+                Submit
+              </button>
+            </div>
+          </div>
+          {canChooseSubmissionMode && <label className="flex items-center gap-2 border-b border-slate-800 px-4 py-2 text-sm text-slate-300">
+            <input type="checkbox" checked={browserSubmission} disabled={busy} onChange={(event) => setBrowserSubmission(event.target.checked)} className="h-4 w-4 accent-cyan-300" /> Use browser practice for submissions
+          </label>}
+
+          <div id="workspace-code" className={`${mobilePane === 'code' ? 'block' : 'hidden'} lg:block`}>
+            {languages.length > 0 ? <CodeEditor value={solution} onChange={changeCode} language={currentLanguage} height="clamp(260px, 42vh, 480px)" />
+              : <p className="p-4 text-sm text-slate-300">This problem needs an online runner. Check back when it is available.</p>}
+            {languages.length > 0 && <p className="border-t border-slate-800 px-4 py-2 text-xs text-slate-400">Drafts save on this device. {onlineLanguages.includes(currentLanguage) ? 'Online grading is configured.' : 'JavaScript practice runs in your browser.'}</p>}
           </div>
 
-          <div className="min-h-[380px] flex-1">
-            <CodeEditor value={code} onChange={setCode} language={language} height="100%" />
-          </div>
-
-          <div className="border-t border-slate-800 bg-slate-950">
-            <div className="flex items-center justify-between border-b border-slate-800 px-4 py-2.5">
-              <span className="text-sm font-bold text-white">Test Results</span>
+          <div id="workspace-results" className={`${mobilePane === 'results' ? 'block' : 'hidden'} border-t border-slate-800 bg-slate-950 lg:block`}>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-2.5" aria-live="polite">
+              <h2 className="text-sm font-bold text-white">{results?.kind === 'submission' || submitting ? 'Submission result' : 'Test results'}</h2>
               {results?.status && (
                 <span className={`flex items-center gap-1.5 text-sm font-bold ${statusStyles[results.status] || 'text-slate-300'}`}>
-                  {results.status === 'Accepted' ? <CheckCircle2 size={14} /> : results.status === 'Pending' ? <Clock size={14} /> : <XCircle size={14} />}
-                  {results.status}
-                  {totalCount > 0 && <span className="text-xs text-slate-500">({passedCount}/{totalCount})</span>}
+                  {results.status === 'Accepted' ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
+                  {resultLabel}
+                  {totalCount > 0 && <span className="text-xs text-slate-400">({passedCount}/{totalCount})</span>}
                 </span>
               )}
             </div>
-            <div className="max-h-64 overflow-y-auto p-3">
-              {!results && !running && <p className="text-xs text-slate-600">Run your code to see visible test cases.</p>}
-              {results?.message && <p className="mb-3 text-xs text-slate-500">{results.message}</p>}
+            {canUseCustom && (
+              <div className="space-y-2 border-b border-slate-800 p-3">
+                <label className="flex flex-wrap items-center gap-2 text-sm text-slate-300">Run against
+                  <select value={testMode} disabled={busy} onChange={(event) => { setTestMode(event.target.value); setInputError(''); }} className="min-h-9 rounded-lg border border-slate-700 bg-slate-900 px-2 text-slate-100">
+                    <option value="samples">Sample tests</option>
+                    <option value="custom">Custom input</option>
+                  </select>
+                </label>
+                {testMode === 'custom' && (isTwoSum || isBinary) && <>
+                  <TwoSumInputs values={customNumbers} onChange={(values) => { setCustomNumbers(values); setInputError(''); }} invalid={Boolean(inputError)} />
+                  <p className="text-xs text-slate-400">{isBinary ? 'Enter distinct comma-separated integers in ascending order.' : 'Enter comma-separated integers and a target with exactly one matching pair.'}</p>
+                </>}
+                {testMode === 'custom' && stringTest && <label className="block text-sm text-slate-300">{stringTest.label}
+                  <input value={customInput} onChange={(event) => { setCustomInput(event.target.value); setInputError(''); }} maxLength={stringTest.maxLength} autoCapitalize="off" autoComplete="off" spellCheck={false} aria-invalid={Boolean(inputError)} className="mt-1 block min-h-10 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 font-mono text-base text-white" />
+                </label>}
+                {testMode === 'custom' && usesStructuredInput && <label className="block text-sm text-slate-300">Custom input JSON
+                  <textarea value={customJson} onChange={(event) => { setCustomJson(event.target.value); setInputError(''); }} rows={2} maxLength={500_000} spellCheck={false} autoCapitalize="off" aria-invalid={Boolean(inputError)} className="mt-1 block w-full resize-y rounded-lg border border-slate-700 bg-slate-900 p-2 font-mono text-base text-white" />
+                </label>}
+                {inputError && <p role="alert" className="text-sm text-rose-300">{inputError}</p>}
+              </div>
+            )}
+            <div className="p-3 lg:max-h-64 lg:overflow-y-auto" aria-live="polite" aria-busy={busy}>
+              {busy && <p className="text-sm text-slate-300">{submitting ? 'Checking your submission…' : 'Running tests…'}</p>}
+              {!results && !busy && <p className="text-sm text-slate-400">Run to see how your solution performs on sample tests. Submit to record a verdict.</p>}
+              {results?.message && <p className="mb-3 text-sm text-slate-300">{results.message}</p>}
+              {results?.canRetryInBrowser && (
+                <button type="button" onClick={() => executeCode({ submit: true, practice: true })} disabled={busy || !useBrowserRunner || !solution.trim()} className="min-h-10 rounded-lg border border-slate-700 px-3 text-sm font-semibold text-cyan-200 hover:bg-slate-900 disabled:opacity-50">
+                  Submit on this device
+                </button>
+              )}
               {(results?.results || []).map((item) => (
                 <div key={item.case} className={`mb-2 rounded-lg border px-3 py-2.5 text-sm ${item.passed ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-rose-500/30 bg-rose-500/5'}`}>
                   <div className="flex items-center gap-1.5 font-bold">
                     {item.passed ? <CheckCircle2 size={13} className="text-emerald-400" /> : <XCircle size={13} className="text-rose-400" />}
                     <span className={item.passed ? 'text-emerald-300' : 'text-rose-300'}>Case {item.case}: {item.passed ? 'Passed' : 'Failed'}</span>
                   </div>
-                  {!item.passed && (
-                    <div className="mt-2 space-y-1 font-mono text-xs text-slate-400">
-                      <p>Input: {JSON.stringify(item.input)}</p>
+                  {(!item.passed || results.kind === 'custom') && (
+                    <div className="mt-2 space-y-1 break-all font-mono text-xs text-slate-300">
+                      <p>Input: {JSON.stringify(item.input)?.slice(0, 350)}</p>
                       <p>Expected: <span className="text-emerald-300">{JSON.stringify(item.expected)}</span></p>
-                      <p>Got: <span className="text-rose-300">{item.error || JSON.stringify(item.actual)}</span></p>
+                      <p>Got: <span className={item.passed ? 'text-emerald-300' : 'text-rose-300'}>{item.error || JSON.stringify(item.actual) || 'undefined'}</span></p>
                     </div>
                   )}
                 </div>

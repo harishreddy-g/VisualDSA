@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowRight, BookOpen, CheckCircle2, Code2, Layers, Target } from 'lucide-react';
-import { getStoredSlugs, problemBank, roadmapTracks } from '../data/problemBank';
+import { ArrowRight, BookOpen, CheckCircle2, Layers } from 'lucide-react';
+import { problemBank, roadmapTracks } from '../data/problemBank';
+import { arraysLesson, getProblemLesson, twoPointersLesson } from '../data/guidedLessons';
+import { getLearnerSolvedSlugs, hasTracedLesson, readLessonProgress } from '../utils/learningProgress';
 
 function readProgress() {
   try {
@@ -14,10 +16,9 @@ function readProgress() {
 
 export default function RoadmapPage() {
   const [progress, setProgress] = useState(readProgress);
-  const solvedSlugs = getStoredSlugs('solvedProblems');
+  const solvedSlugs = getLearnerSolvedSlugs();
   const solvedSet = useMemo(() => new Set(solvedSlugs), [solvedSlugs]);
   const problemBySlug = useMemo(() => new Map(problemBank.map((problem) => [problem.slug, problem])), []);
-  const completedTracks = roadmapTracks.filter((track) => progress[track.id]).length;
   const solvedInRoadmap = problemBank.filter((problem) => solvedSet.has(problem.slug)).length;
 
   const toggleTrack = (trackId) => {
@@ -30,37 +31,26 @@ export default function RoadmapPage() {
 
   return (
     <section className="space-y-6">
-      <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
-        <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-6">
-          <p className="text-xs font-semibold uppercase tracking-widest text-cyan-300">NeetCode-style roadmap</p>
-          <h1 className="mt-2 text-3xl font-black text-white">Learn DSA by patterns, not random topics</h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-400">
-            Move from arrays to graphs with each pattern connected to practice problems and a visualizer. The roadmap is local-first, so your progress stays available even without a backend session.
-          </p>
-          <div className="mt-5 flex flex-wrap gap-2">
-            <Link to="/problems" className="inline-flex items-center gap-2 rounded-lg bg-cyan-400 px-4 py-2 text-sm font-bold text-slate-950">
-              Practice problems <ArrowRight size={15} />
-            </Link>
-            <Link to="/visualizers" className="inline-flex items-center gap-2 rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-200 hover:border-slate-600">
-              Open visualizers <Layers size={15} />
-            </Link>
-          </div>
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight text-white">Learning roadmap</h1>
+          <p className="mt-2 text-sm text-slate-300">{roadmapTracks.length} tracks · {solvedInRoadmap} of {problemBank.length} problems solved</p>
         </div>
+        <Link to="/problems" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-700 px-4 text-sm font-semibold text-slate-200 hover:bg-slate-900">Browse problems <ArrowRight size={15} /></Link>
+      </header>
 
-        <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1">
-          {[
-            { icon: Target, label: 'Tracks', value: roadmapTracks.length, detail: `${completedTracks} marked done`, color: 'text-cyan-300' },
-            { icon: Code2, label: 'Problems', value: problemBank.length, detail: `${solvedInRoadmap} solved`, color: 'text-emerald-300' },
-            { icon: BookOpen, label: 'Patterns', value: new Set(problemBank.map((problem) => problem.pattern)).size, detail: 'from easy to medium', color: 'text-amber-300' },
-          ].map(({ icon: Icon, label, value, detail, color }) => (
-            <div key={label} className="rounded-lg border border-slate-800 bg-slate-900/70 p-4">
-              <Icon size={18} className={color} />
-              <p className="mt-3 text-2xl font-black text-white">{value}</p>
-              <p className="text-sm font-semibold text-slate-300">{label}</p>
-              <p className="text-xs text-slate-500">{detail}</p>
-            </div>
-          ))}
-        </div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {[getProblemLesson('binary-search'), arraysLesson, twoPointersLesson].map((lesson) => {
+          const traced = hasTracedLesson(lesson.id);
+          const action = traced ? 'Revisit' : readLessonProgress(lesson.id).started ? 'Resume' : 'Start';
+          return (
+            <article key={lesson.id} className="rounded-xl border border-cyan-500/30 bg-cyan-400/5 p-5">
+              <h2 className="flex items-center gap-2 text-lg font-semibold text-white"><BookOpen size={19} className="shrink-0 text-cyan-300" /> {lesson.title}</h2>
+              <p className="mt-1 text-sm text-slate-300">{traced ? 'Example traced' : 'Interactive lesson'} · {solvedSet.has(lesson.problemSlug) ? `${lesson.problemTitle} solved` : `Practice ${lesson.problemTitle}`}</p>
+              <Link to={lesson.path} aria-label={`${action} ${lesson.label.toLowerCase()}`} className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-lg bg-cyan-300 px-4 text-sm font-bold text-slate-950 hover:bg-cyan-200">{action} lesson <ArrowRight size={15} /></Link>
+            </article>
+          );
+        })}
       </div>
 
       <div className="space-y-3">
@@ -134,19 +124,21 @@ export default function RoadmapPage() {
                   <div className="h-2 overflow-hidden rounded-full bg-slate-800">
                     <div className="h-full rounded-full bg-cyan-400 transition-all" style={{ width: `${percent}%` }} />
                   </div>
-                  <div className="flex gap-2">
-                    <Link to={track.visualizer} className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-200 hover:border-cyan-500/50">
-                      <Layers size={13} />
-                      Visualize
-                    </Link>
-                    <button
+                  <div className="flex flex-wrap gap-2">
+                    {(track.lesson || track.visualizer) && <Link to={track.lesson || track.visualizer} className="flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-700 px-2 text-xs font-semibold text-slate-200 hover:border-cyan-500/50">
+                      {track.lesson ? <BookOpen size={13} /> : <Layers size={13} />}
+                      {track.lesson ? 'Lesson' : 'Visualize'}
+                    </Link>}
+                    {track.lesson ? <span className="flex min-h-9 items-center text-xs font-medium text-slate-300">{hasTracedLesson(track.id) ? 'Example traced' : 'Trace an example'}</span> : <button
                       onClick={() => toggleTrack(track.id)}
-                      className={`rounded-lg px-3 py-2 text-xs font-bold ${
+                      aria-label={`Mark ${track.title} reviewed`}
+                      aria-pressed={Boolean(progress[track.id])}
+                      className={`min-h-9 rounded-lg px-2 text-xs font-bold ${
                         progress[track.id] ? 'bg-emerald-400 text-slate-950' : 'border border-slate-700 text-slate-300 hover:border-slate-600'
                       }`}
                     >
-                      {progress[track.id] ? 'Done' : 'Mark'}
-                    </button>
+                      {progress[track.id] ? 'Reviewed' : 'Mark reviewed'}
+                    </button>}
                   </div>
                 </div>
               </div>

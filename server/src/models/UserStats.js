@@ -1,13 +1,5 @@
 import mongoose from 'mongoose';
-
-const LEVELS = [
-  { name: 'Novice', minXP: 0 },
-  { name: 'Apprentice', minXP: 200 },
-  { name: 'Intermediate', minXP: 500 },
-  { name: 'Advanced', minXP: 1000 },
-  { name: 'Expert', minXP: 2000 },
-  { name: 'Master', minXP: 5000 },
-];
+import { computeLevel, levels, xpForDifficulty } from '../../../shared/practiceLevels.mjs';
 
 const BADGES = [
   { id: 'first_solve', label: 'First Blood', emoji: 'first', description: 'Solved your first problem' },
@@ -34,19 +26,9 @@ const userStatsSchema = new mongoose.Schema({
   hardCount: { type: Number, default: 0 },
 }, { timestamps: true });
 
-userStatsSchema.statics.LEVELS = LEVELS;
+userStatsSchema.statics.LEVELS = levels;
 userStatsSchema.statics.BADGES = BADGES;
-
-userStatsSchema.statics.computeLevel = function computeLevel(xp) {
-  let level = LEVELS[0].name;
-  for (const item of LEVELS) {
-    if (xp >= item.minXP) level = item.name;
-  }
-  return level;
-};
-
-userStatsSchema.statics.xpForDifficulty = function xpForDifficulty(difficulty) {
-  return { Easy: 50, Medium: 100, Hard: 200 }[difficulty] || 50;
-};
+userStatsSchema.statics.computeLevel = computeLevel;
+userStatsSchema.statics.xpForDifficulty = xpForDifficulty;
 
 export default mongoose.model('UserStats', userStatsSchema);

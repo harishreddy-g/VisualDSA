@@ -1,6 +1,8 @@
 import Problem from '../models/Problem.js';
 import { cacheGet, cacheSet, cacheDel } from '../../config/redis.js';
 import { indexProblem, isSolrAvailable, searchProblems } from '../../config/solr.js';
+import { evaluateSubmission, getCuratedProblem, getRunnerLanguages, validSubmissionCode } from '../utils/judge.js';
+import { getPracticeStarters } from '../../../shared/practice/starters.mjs';
 
 const CACHE_KEY = 'problems:all';
 
@@ -47,9 +49,10 @@ export const getProblems = async (req, res) => {
 
 export const getProblemBySlug = async (req, res) => {
   try {
-    const problem = await Problem.findOne({ slug: req.params.slug });
+    const problem = await Problem.findOne({ slug: req.params.slug }).select('-testCases -solution');
     if (!problem) return res.status(404).json({ message: 'Problem not found' });
-    res.json(problem);
+    const statement = { ...problem.toObject({ flattenMaps: true }), ...getCuratedProblem(problem.slug) };
+    res.json({ ...statement, starterCode: getPracticeStarters(statement), runnerLanguages: getRunnerLanguages(problem) });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -72,10 +75,9 @@ export const runProblem = async (req, res) => {
     if (!problem) return res.status(404).json({ message: 'Problem not found' });
 
     const { code, language = 'JavaScript' } = req.body;
-    const { evaluateSubmission } = await import('../utils/judge.js');
-    const result = evaluateSubmission(language, code, problem.functionName, problem.testCases);
-
-    res.json(result);
+    if (!validSubmissionCode(code)) return res.status(400).json({ message: 'Enter between 1 and 25,000 characters of solution code.' });
+    const result = await evaluateSubmission({ language, code, problem });
+    res.status(result.status === 'Runner Unavailable' ? 503 : 200).json(result);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

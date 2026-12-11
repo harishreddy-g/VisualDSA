@@ -1,60 +1,63 @@
-function clone(value) {
-  return JSON.parse(JSON.stringify(value));
-}
+import workerSource from './localJudgeWorker.js?raw';
 
-function compareOutput(actual, expected) {
-  return JSON.stringify(actual) === JSON.stringify(expected);
-}
-
-export function runJavaScriptLocally(code, functionName, testCases = []) {
-  if (!functionName) {
-    return {
-      status: 'Wrong Answer',
-      message: 'This problem is missing a function name.',
-      results: [],
-    };
-  }
-
-  const results = testCases.map((testCase, index) => {
-    const input = clone(testCase.input || {});
-    const argNames = Object.keys(input);
-    const args = argNames.map((name) => input[name]);
-
+const timeoutMs = 2500;
+const frameHtml = `<!doctype html>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; connect-src 'none'">
+<script>
+  addEventListener('message', (event) => {
+    if (event.source !== parent || !event.ports[0]) return;
+    const port = event.ports[0];
+    const source = ${JSON.stringify(workerSource).replace(/</g, '\\u003c')};
+    const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
     try {
-      const runner = new Function(
-        ...argNames,
-        `"use strict";\n${code}\nreturn ${functionName}(${argNames.join(', ')});`
-      );
-      const returned = runner(...args);
-      const actual = typeof returned === 'undefined' && args.length === 1 ? args[0] : returned;
-      const expected = testCase.expected;
-
-      return {
-        case: index + 1,
-        passed: compareOutput(actual, expected),
-        expected,
-        actual,
-        input,
+      const worker = new Worker(url);
+      const finish = (result) => {
+        clearTimeout(timer);
+        worker.terminate();
+        port.postMessage(result);
       };
-    } catch (error) {
-      return {
-        case: index + 1,
-        passed: false,
-        expected: testCase.expected,
-        actual: null,
-        input,
-        error: error.message,
-      };
+      const timer = setTimeout(() => finish({ status: 'Time Limit Exceeded', message: 'Execution exceeded the time limit.', results: [] }), ${timeoutMs});
+      worker.onmessage = ({ data }) => finish(data);
+      worker.onerror = () => finish({ status: 'Runner Unavailable', message: 'The browser could not start the JavaScript runner.', results: [] });
+      worker.postMessage(event.data);
+    } catch {
+      port.postMessage({ status: 'Runner Unavailable', message: 'The browser could not start the JavaScript runner.', results: [] });
+    } finally {
+      URL.revokeObjectURL(url);
     }
-  });
+  }, { once: true });
+</script>`;
 
-  const accepted = results.length > 0 && results.every((result) => result.passed);
-  return {
-    status: accepted ? 'Accepted' : 'Wrong Answer',
-    message: accepted ? 'All local test cases passed.' : 'Some local test cases failed.',
-    results,
-    source: 'local',
-  };
+export async function runJavaScriptLocally(code, functionName, testCases, { compare, signal } = {}) {
+  const unavailable = { status: 'Runner Unavailable', message: 'The local JavaScript runner is unavailable for this problem.', results: [], source: 'local' };
+  if (!/^[\p{ID_Start}_$][\p{ID_Continue}$]*$/u.test(functionName || '') || !testCases.length || signal?.aborted) return unavailable;
+
+  return new Promise((resolve) => {
+    const frame = document.createElement('iframe');
+    frame.hidden = true;
+    frame.title = 'Local JavaScript runner';
+    frame.setAttribute('sandbox', 'allow-scripts');
+    frame.srcdoc = frameHtml;
+    const channel = new MessageChannel();
+    let timer;
+
+    function finish(result) {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', abort);
+      channel.port1.close();
+      channel.port2.close();
+      frame.remove();
+      resolve({ ...result, source: 'local' });
+    }
+
+    function abort() { finish(unavailable); }
+
+    signal?.addEventListener('abort', abort, { once: true });
+    channel.port1.onmessage = ({ data }) => finish(data);
+    frame.onload = () => frame.contentWindow.postMessage({ code, functionName, testCases, compare }, '*', [channel.port2]);
+    timer = setTimeout(() => finish(unavailable), timeoutMs + 3000);
+    document.body.append(frame);
+  });
 }
 
 export function createLocalAnalysis(problem) {

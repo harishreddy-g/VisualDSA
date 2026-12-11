@@ -1,0 +1,67 @@
+import { pythonStarter } from './practice/starters.mjs';
+
+export const stackExercises = [
+  {
+    order: 13,
+    title: 'Stack Commands',
+    slug: 'stack-commands',
+    difficulty: 'Easy',
+    pattern: 'Stack operations',
+    track: 'Stack',
+    tags: ['Stack', 'Simulation'],
+    visualizer: '/visualizers/stack',
+    description: 'Start with an empty stack and process `commands` in order. `["push", value]` adds an item. `["pop"]` removes and reports the top item. `["peek"]` reports the top item without removing it.\n\nReturn an array of the values reported by `pop` and `peek`, in order. Report `null` when either operation finds an empty stack.',
+    examples: [
+      { input: 'commands = [["push", 7], ["push", 0], ["peek"], ["pop"], ["pop"]]', output: '[0, 0, 7]', explanation: 'Peek reports zero while leaving it in the stack.' },
+      { input: 'commands = [["pop"], ["peek"]]', output: '[null, null]', explanation: 'Both operations see an empty stack.' },
+    ],
+    constraints: ['0 <= commands.length <= 10^4', 'Every push value is an integer between −10^6 and 10^6.'],
+    functionName: 'reportStack',
+    starterCode: {
+      JavaScript: 'function reportStack(commands) {\n  // Return the values reported by pop and peek.\n}\n',
+      Python: pythonStarter('reportStack', ['commands'], 'Return the values reported by pop and peek.'),
+    },
+    languages: ['JavaScript', 'Python'],
+    sampleCount: 2,
+    testCases: [
+      { input: { commands: [['push', 7], ['push', 0], ['peek'], ['pop'], ['pop']] }, expected: [0, 0, 7] },
+      { input: { commands: [['pop'], ['peek']] }, expected: [null, null] },
+      { input: { commands: [] }, expected: [] },
+      { input: { commands: [['push', -1], ['peek'], ['push', -1], ['pop'], ['pop'], ['pop']] }, expected: [-1, -1, -1, null] },
+    ],
+    hints: ['Keep a stack and a separate array for the reported values.', 'Only pop removes a value. Handle an empty stack before reading its top.'],
+    approach: { title: 'Simulate each command', timeComplexity: 'O(n)', spaceComplexity: 'O(n)', explanation: 'Push and pop at the end of an array. Append one answer for each pop or peek.' },
+  },
+  {
+    order: 14,
+    title: 'Minimum Bracket Insertions',
+    slug: 'minimum-bracket-insertions',
+    difficulty: 'Medium',
+    pattern: 'Unmatched brackets',
+    track: 'Stack',
+    tags: ['Stack', 'String', 'Greedy'],
+    description: 'Given a string `s` containing only `(` and `)`, return the smallest number of parentheses you must insert to make it valid. You may insert anywhere. Existing characters must keep their order.\n\nA valid string consists of matching pairs that may be nested or placed next to each other.',
+    examples: [
+      { input: 's = ")(()"', output: '2', explanation: 'Insert an opening before the first character and a closing at the end.' },
+      { input: 's = "(()())"', output: '0', explanation: 'Every opening already matches a closing.' },
+    ],
+    constraints: ['0 <= s.length <= 10^4', 's contains only opening and closing parentheses.'],
+    functionName: 'minimumInsertions',
+    starterCode: {
+      JavaScript: 'function minimumInsertions(s) {\n  // Return the minimum number to insert.\n}\n',
+      Python: pythonStarter('minimumInsertions', ['s'], 'Return the minimum number to insert.'),
+    },
+    languages: ['JavaScript', 'Python'],
+    sampleCount: 2,
+    testCases: [
+      { input: { s: ')(()' }, expected: 2 },
+      { input: { s: '(()())' }, expected: 0 },
+      { input: { s: '' }, expected: 0 },
+      { input: { s: '(((' }, expected: 3 },
+      { input: { s: ')))' }, expected: 3 },
+      { input: { s: ')('.repeat(5000) }, expected: 2 },
+    ],
+    hints: ['A close without a preceding unmatched opening forces you to insert an opening.', 'For a single bracket type, the number of unmatched openings is enough to represent the stack.'],
+    approach: { title: 'Count unmatched parentheses', timeComplexity: 'O(n)', spaceComplexity: 'O(1)', explanation: 'Count closing brackets that find no available opening. Once the scan ends, add the number of openings still waiting for a close.' },
+  },
+];

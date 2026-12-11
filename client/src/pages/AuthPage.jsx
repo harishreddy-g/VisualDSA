@@ -4,6 +4,9 @@ import { motion } from 'framer-motion';
 import { LogIn, UserPlus, LogOut, Loader2, CheckCircle2, Eye, EyeOff } from 'lucide-react';
 import { API_BASE } from '../config/api';
 
+const fieldLabel = 'mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-400';
+const fieldInput = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-base text-slate-100 outline-none focus:border-cyan-500/50 sm:text-sm';
+
 export default function AuthPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -118,10 +121,33 @@ export default function AuthPage() {
             ))}
           </div>
           <form onSubmit={submit} className="space-y-4 p-7">
-            {mode === 'signup' && <div><label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-400">Full Name</label><input type="text" value={form.name} onChange={update('name')} placeholder="Jane Doe" className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-100 outline-none focus:border-cyan-500/50" /></div>}
-            {mode === 'verify' && <><div><label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-400">Email</label><input type="email" value={verificationEmail} onChange={(event) => setVerificationEmail(event.target.value)} placeholder="you@example.com" className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-100 outline-none focus:border-cyan-500/50" /></div><div><label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-400">Verification Code</label><input inputMode="numeric" maxLength={6} value={verificationCode} onChange={(event) => setVerificationCode(event.target.value.replace(/\D/g, ''))} placeholder="123456" className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm tracking-[0.35em] text-slate-100 outline-none focus:border-cyan-500/50" /></div></>}
-            {mode !== 'reset' && mode !== 'verify' && <div><label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-400">Email</label><input type="email" value={form.email} onChange={update('email')} placeholder="you@example.com" className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-100 outline-none focus:border-cyan-500/50" /></div>}
-            {mode !== 'forgot' && mode !== 'verify' && <div><label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-400">Password</label><div className="relative"><input type={showPassword ? 'text' : 'password'} value={form.password} onChange={update('password')} placeholder="********" className="w-full rounded-lg border border-slate-700 bg-slate-950 py-3 pl-4 pr-11 text-sm text-slate-100 outline-none focus:border-cyan-500/50" /><button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500">{showPassword ? <EyeOff size={15} /> : <Eye size={15} />}</button></div></div>}
+            {mode === 'signup' && <div>
+              <label htmlFor="auth-name" className={fieldLabel}>Full Name</label>
+              <input id="auth-name" type="text" autoComplete="name" value={form.name} onChange={update('name')} placeholder="Jane Doe" className={fieldInput} />
+            </div>}
+            {mode === 'verify' && <>
+              <div>
+                <label htmlFor="verification-email" className={fieldLabel}>Email</label>
+                <input id="verification-email" type="email" autoComplete="email" value={verificationEmail} onChange={(event) => setVerificationEmail(event.target.value)} placeholder="you@example.com" className={fieldInput} />
+              </div>
+              <div>
+                <label htmlFor="verification-code" className={fieldLabel}>Verification Code</label>
+                <input id="verification-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={verificationCode} onChange={(event) => setVerificationCode(event.target.value.replace(/\D/g, ''))} placeholder="123456" className={fieldInput + ' tracking-[0.35em]'} />
+              </div>
+            </>}
+            {mode !== 'reset' && mode !== 'verify' && <div>
+              <label htmlFor="auth-email" className={fieldLabel}>Email</label>
+              <input id="auth-email" type="email" autoComplete={mode === 'login' ? 'username' : 'email'} value={form.email} onChange={update('email')} placeholder="you@example.com" className={fieldInput} />
+            </div>}
+            {mode !== 'forgot' && mode !== 'verify' && <div>
+              <label htmlFor="auth-password" className={fieldLabel}>Password</label>
+              <div className="relative">
+                <input id="auth-password" type={showPassword ? 'text' : 'password'} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={form.password} onChange={update('password')} className={fieldInput + ' pr-12'} />
+                <button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-controls="auth-password" onClick={() => setShowPassword((visible) => !visible)} className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-lg text-slate-400 hover:text-slate-100 focus-visible:outline focus-visible:outline-cyan-400">
+                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+            </div>}
             {message.text && <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className={`rounded-lg px-4 py-3 text-sm ${message.error ? 'border border-rose-500/30 bg-rose-500/5 text-rose-300' : 'border border-emerald-500/30 bg-emerald-500/5 text-emerald-300'}`}>{message.text}</motion.p>}
             <button type="submit" disabled={loading} className="w-full rounded-lg bg-cyan-400 py-3.5 font-semibold text-slate-950 transition hover:brightness-110 disabled:opacity-60">{loading ? <span className="flex items-center justify-center gap-2"><Loader2 size={16} className="animate-spin" /> Please wait...</span> : mode === 'login' ? 'Sign In' : mode === 'signup' ? 'Create Account' : mode === 'verify' ? 'Verify Email' : mode === 'forgot' ? 'Email Reset Link' : 'Reset Password'}</button>
           </form>

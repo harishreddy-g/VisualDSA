@@ -26,7 +26,8 @@ services:
 
   server:
     build:
-      context: ./server
+      context: .
+      dockerfile: server/Dockerfile
     restart: unless-stopped
     ports:
       - "5000:5000"
@@ -44,6 +45,9 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       MAIL_FROM: ${MAIL_FROM:-}
+      PISTON_EXECUTE_URL: ${PISTON_EXECUTE_URL:-}
+      PISTON_JAVASCRIPT_VERSION: ${PISTON_JAVASCRIPT_VERSION:-}
+      PISTON_PYTHON_VERSION: ${PISTON_PYTHON_VERSION:-}
     depends_on:
       - mongo
       - redis
@@ -51,7 +55,8 @@ services:
 
   client:
     build:
-      context: ./client
+      context: .
+      dockerfile: client/Dockerfile
       args:
         VITE_API_URL: /api
     restart: unless-stopped

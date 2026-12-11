@@ -1,5 +1,4 @@
-const defaultApiBase = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-export const API_BASE = import.meta.env.VITE_API_URL || defaultApiBase;
+export const API_BASE = import.meta.env?.VITE_API_URL || '/api';
 
 export const apiFetch = async (path, options = {}) => {
   const token = localStorage.getItem('token');
@@ -13,7 +12,7 @@ export const apiFetch = async (path, options = {}) => {
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    if (response.status === 401 && token) {
+    if (response.status === 401 && token && token === localStorage.getItem('token')) {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
     }

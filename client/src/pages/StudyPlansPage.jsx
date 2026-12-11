@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { CalendarDays, CheckCircle2, ChevronRight, Code2, Route, Target } from 'lucide-react';
 import { apiFetch } from '../config/api';
-import { getStoredSlugs, mergeProblemLists, problemBank } from '../data/problemBank';
+import { mergeProblemLists, problemBank } from '../data/problemBank';
+import { getLearnerSolvedSlugs } from '../utils/learningProgress';
 
 const plans = [
   {
@@ -46,7 +47,7 @@ export default function StudyPlansPage() {
   const [problems, setProblems] = useState(problemBank);
   const [openPlan, setOpenPlan] = useState(plans[0].id);
   const [source, setSource] = useState('local');
-  const solvedSlugs = getStoredSlugs('solvedProblems');
+  const solvedSlugs = getLearnerSolvedSlugs();
   const solvedSet = useMemo(() => new Set(solvedSlugs), [solvedSlugs]);
 
   useEffect(() => {

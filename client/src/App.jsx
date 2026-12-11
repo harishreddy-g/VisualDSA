@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Routes, Route, NavLink, Navigate, Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -24,7 +24,6 @@ import GraphVisualizer from './pages/GraphVisualizer';
 import HomePage from './pages/HomePage';
 import LinkedListVisualizer from './pages/LinkedListVisualizer';
 import NotFoundPage from './pages/NotFoundPage';
-import ProblemDetailPage from './pages/ProblemDetailPage';
 import ProblemsPage from './pages/ProblemsPage';
 import QueueVisualizer from './pages/QueueVisualizer';
 import RoadmapPage from './pages/RoadmapPage';
@@ -32,10 +31,18 @@ import SearchingPage from './pages/SearchingPage';
 import SortingPage from './pages/SortingPage';
 import SortingVisualizerPage from './pages/SortingVisualizerPage';
 import StackVisualizer from './pages/StackVisualizer';
+import StackLessonPage from './pages/StackLessonPage';
+import { arraysLesson, stackLesson, twoPointersLesson } from './data/guidedLessons';
+import { syncAccountProgress } from './utils/learningProgress';
 import StudyPlansPage from './pages/StudyPlansPage';
 import TreeVisualizer from './pages/TreeVisualizer';
 import VisualizerLabPage from './pages/VisualizerLabPage';
 import AiAssistant from './components/AiAssistant';
+
+const ArraysHashingLessonPage = lazy(() => import('./pages/ArraysHashingLessonPage'));
+const TwoPointersLessonPage = lazy(() => import('./pages/TwoPointersLessonPage'));
+const AlgorithmLessonPage = lazy(() => import('./pages/AlgorithmLessonPage'));
+const ProblemDetailPage = lazy(() => import('./pages/ProblemDetailPage'));
 
 const primaryNav = [
   { to: '/', label: 'Today', icon: Home, exact: true },
@@ -195,8 +202,36 @@ function UserMenu() {
 
 function App() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [, refreshProgress] = useState(0);
   const location = useLocation();
   const isWorkspace = location.pathname.startsWith('/problems/');
+  const token = localStorage.getItem('token');
+
+  useEffect(() => {
+    if (!token) return undefined;
+    let mounted = true;
+    let syncing = false;
+    const syncProgress = async () => {
+      if (syncing || localStorage.getItem('token') !== token) return;
+      syncing = true;
+      try {
+        await syncAccountProgress();
+      } catch {
+        // The browser copy is still available. Retry when the learner returns.
+      } finally {
+        syncing = false;
+        if (mounted) refreshProgress((version) => version + 1);
+      }
+    };
+    syncProgress();
+    window.addEventListener('online', syncProgress);
+    window.addEventListener('focus', syncProgress);
+    return () => {
+      mounted = false;
+      window.removeEventListener('online', syncProgress);
+      window.removeEventListener('focus', syncProgress);
+    };
+  }, [token]);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -305,9 +340,25 @@ function App() {
               <Route path="/" element={<PageFrame><HomePage /></PageFrame>} />
               <Route path="/learning" element={<Navigate to="/roadmap" replace />} />
               <Route path="/roadmap" element={<PageFrame><RoadmapPage /></PageFrame>} />
+              <Route path={arraysLesson.path} element={<PageFrame>
+                <Suspense fallback={<p role="status" className="text-sm text-slate-300">Loading lesson…</p>}>
+                  <ArraysHashingLessonPage />
+                </Suspense>
+              </PageFrame>} />
+              <Route path={twoPointersLesson.path} element={<PageFrame>
+                <Suspense fallback={<p role="status" className="text-sm text-slate-300">Loading lesson…</p>}>
+                  <TwoPointersLessonPage />
+                </Suspense>
+              </PageFrame>} />
+              <Route path={stackLesson.path} element={<PageFrame><StackLessonPage /></PageFrame>} />
+              <Route path="/learn/:lessonId/:exerciseSlug?" element={<PageFrame>
+                <Suspense fallback={<p role="status" className="text-sm text-slate-300">Loading lesson…</p>}>
+                  <AlgorithmLessonPage />
+                </Suspense>
+              </PageFrame>} />
               <Route path="/practice" element={<Navigate to="/problems" replace />} />
               <Route path="/problems" element={<PageFrame><ProblemsPage /></PageFrame>} />
-              <Route path="/problems/:slug" element={<ProblemDetailPage />} />
+              <Route path="/problems/:slug" element={<Suspense fallback={<p role="status" className="text-sm text-slate-300">Loading problem…</p>}><ProblemDetailPage /></Suspense>} />
               <Route path="/study-plans" element={<PageFrame><StudyPlansPage /></PageFrame>} />
               <Route path="/dashboard" element={<PageFrame><DashboardPage /></PageFrame>} />
               <Route path="/cheatsheet" element={<PageFrame><CheatsheetPage /></PageFrame>} />
