@@ -67,7 +67,7 @@ export default function ProblemsPage() {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-white">Practice problems</h1>
-          <p className="mt-2 text-sm text-slate-300">Find an exercise by pattern, difficulty, or progress.</p>
+          <p className="mt-2 text-sm text-slate-300">Choose a problem and language. Run examples, then submit to debug your code or compare performance.</p>
         </div>
         <span className="rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-sm font-medium text-slate-200">{problems.filter(({ slug }) => solvedSet.has(slug)).length} of {problems.length} solved</span>
       </header>

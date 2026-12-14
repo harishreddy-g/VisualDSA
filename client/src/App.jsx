@@ -3,8 +3,6 @@ import { Routes, Route, NavLink, Navigate, Link, useLocation } from 'react-route
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   BarChart3,
-  BookOpen,
-  Boxes,
   ChevronDown,
   Code2,
   Home,
@@ -17,6 +15,7 @@ import {
 } from 'lucide-react';
 
 import { ToastProvider } from './context/ToastContext';
+import { AccessProvider, useAccess } from './context/AccessContext';
 import AuthPage from './pages/AuthPage';
 import CheatsheetPage from './pages/CheatsheetPage';
 import DashboardPage from './pages/DashboardPage';
@@ -43,31 +42,27 @@ const ArraysHashingLessonPage = lazy(() => import('./pages/ArraysHashingLessonPa
 const TwoPointersLessonPage = lazy(() => import('./pages/TwoPointersLessonPage'));
 const AlgorithmLessonPage = lazy(() => import('./pages/AlgorithmLessonPage'));
 const ProblemDetailPage = lazy(() => import('./pages/ProblemDetailPage'));
+const Studio = lazy(() => import('./studio/Studio'));
 
 const primaryNav = [
   { to: '/', label: 'Today', icon: Home, exact: true },
   { to: '/roadmap', label: 'Roadmap', icon: Map },
   { to: '/problems', label: 'Problems', icon: Code2 },
-  { to: '/study-plans', label: 'Plans', icon: BookOpen },
-  { to: '/cheatsheet', label: 'Cheatsheet', icon: PanelRight },
 ];
 
 const visualizerLinks = [
+  { to: '/study-plans', label: 'Study plans' },
+  { to: '/cheatsheet', label: 'Cheatsheet' },
   { to: '/visualizers', label: 'Visualizer Lab' },
-  { to: '/visualizers/sorting', label: 'Sorting' },
-  { to: '/visualizers/searching', label: 'Searching' },
-  { to: '/visualizers/linked-list', label: 'Linked List' },
-  { to: '/visualizers/stack', label: 'Stack' },
-  { to: '/visualizers/queue', label: 'Queue' },
-  { to: '/visualizers/trees', label: 'Trees' },
-  { to: '/visualizers/graphs', label: 'Graphs' },
+  { to: '/studio', label: 'Guided practice tools' },
+  { to: '/studio/lab', label: 'Real-world DSA Lab' },
 ];
 
 function VisualizerDropdown() {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const location = useLocation();
-  const isActive = location.pathname.startsWith('/visualizers');
+  const isActive = visualizerLinks.some(item => location.pathname.startsWith(item.to));
 
   useEffect(() => {
     const close = (event) => {
@@ -85,8 +80,7 @@ function VisualizerDropdown() {
           isActive ? 'bg-cyan-400/10 text-cyan-200' : 'text-slate-300 hover:bg-slate-900 hover:text-white'
         }`}
       >
-        <Layers size={15} />
-        Visualizers
+        Explore
         <ChevronDown size={13} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       <AnimatePresence>
@@ -201,11 +195,21 @@ function UserMenu() {
 }
 
 function App() {
+  return <ToastProvider><AccessProvider><AppShell /></AccessProvider></ToastProvider>;
+}
+
+function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [storageWarning, setStorageWarning] = useState(false);
+  useEffect(() => {
+    const warn = () => setStorageWarning(true);
+    window.addEventListener('studio-storage-error', warn);
+    return () => window.removeEventListener('studio-storage-error', warn);
+  }, []);
   const [, refreshProgress] = useState(0);
   const location = useLocation();
   const isWorkspace = location.pathname.startsWith('/problems/');
-  const token = localStorage.getItem('token');
+  const { token } = useAccess();
 
   useEffect(() => {
     if (!token) return undefined;
@@ -238,19 +242,16 @@ function App() {
   }, [location.pathname]);
 
   return (
-    <ToastProvider>
       <div className="min-h-screen bg-slate-950 text-slate-100">
-        <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/95 backdrop-blur">
+        <header className="site-header sticky top-0 z-30 border-b border-slate-800 bg-slate-950/95 backdrop-blur">
           <nav className="mx-auto flex max-w-[1600px] items-center justify-between px-4 py-3 lg:px-6">
-            <Link to="/" className="flex items-center gap-2 text-lg font-black tracking-wide text-white">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-400 text-sm text-slate-950">
-                <Boxes size={17} />
-              </span>
+            <Link to="/" className="brand flex items-center font-black text-white">
+              <img src="/favicon.svg" width="44" height="44" alt="" />
               VisualDSA
             </Link>
 
-            <div className="hidden items-center gap-1 lg:flex">
-              {primaryNav.map(({ to, label, icon: Icon, exact }) => (
+            <div className="primary-nav hidden items-center lg:flex">
+              {primaryNav.map(({ to, label, exact }) => (
                 <NavLink
                   key={to}
                   to={to}
@@ -261,14 +262,13 @@ function App() {
                     }`
                   }
                 >
-                  <Icon size={15} />
                   {label}
                 </NavLink>
               ))}
               <VisualizerDropdown />
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="account-nav flex items-center gap-2">
               <Link
                 to="/dashboard"
                 className="hidden h-9 items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 px-3 text-sm font-semibold text-slate-100 transition hover:border-cyan-500/40 md:flex"
@@ -293,7 +293,7 @@ function App() {
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
                 exit={{ opacity: 0, height: 0 }}
-                className="overflow-hidden border-t border-slate-800 bg-slate-950 lg:hidden"
+                className="max-h-[78vh] overflow-y-auto border-t border-slate-800 bg-slate-950 lg:hidden"
               >
                 <div className="space-y-1 p-4">
                   {[...primaryNav, { to: '/dashboard', label: 'Dashboard', icon: BarChart3 }].map(({ to, label, icon: Icon, exact }) => (
@@ -312,7 +312,7 @@ function App() {
                     </NavLink>
                   ))}
                   <div className="my-2 border-t border-slate-800 pt-2">
-                    <p className="mb-2 px-4 text-xs font-semibold uppercase tracking-wider text-slate-500">Visualizers</p>
+                    <p className="mb-2 px-4 text-xs font-semibold uppercase tracking-wider text-slate-500">Explore</p>
                     {visualizerLinks.map(({ to, label }) => (
                       <NavLink
                         key={to}
@@ -335,9 +335,11 @@ function App() {
         </header>
 
         <main className={isWorkspace ? 'mx-auto max-w-[1600px] px-4 py-4 lg:px-6' : 'mx-auto max-w-7xl px-4 py-6 lg:px-8'}>
+          {storageWarning && <p role="alert" className="p-3 text-amber-200">Could not save studio history. Check your browser storage.</p>}
           <AnimatePresence mode="wait">
             <Routes location={location} key={location.pathname}>
               <Route path="/" element={<PageFrame><HomePage /></PageFrame>} />
+              <Route path="/studio/:mode?/:slug?" element={<PageFrame><Suspense fallback={<p role="status">Loading practice studio…</p>}><Studio /></Suspense></PageFrame>} />
               <Route path="/learning" element={<Navigate to="/roadmap" replace />} />
               <Route path="/roadmap" element={<PageFrame><RoadmapPage /></PageFrame>} />
               <Route path={arraysLesson.path} element={<PageFrame>
@@ -386,9 +388,8 @@ function App() {
             </Routes>
           </AnimatePresence>
         </main>
-        <AiAssistant />
+        {!isWorkspace && <AiAssistant key={location.pathname} />}
       </div>
-    </ToastProvider>
   );
 }
 

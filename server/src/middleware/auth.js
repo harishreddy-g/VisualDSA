@@ -1,15 +1,16 @@
-import jwt from 'jsonwebtoken';
+import { verifyToken } from '../utils/auth.js';
 
 export const protect = (req, res, next) => {
-  const token = req.headers.authorization?.split(' ')[1];
+  const token = /^Bearer (\S+)$/i.exec(req.headers.authorization)?.[1];
   if (!token) return res.status(401).json({ message: 'No token provided' });
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'dev-secret');
+    const decoded = verifyToken(token);
+    if (!decoded.id || !decoded.exp) return res.status(401).json({ message: 'Invalid session' });
     req.user = decoded;
-    next();
   } catch {
-    res.status(401).json({ message: 'Invalid token' });
+    return res.status(401).json({ message: 'Invalid token' });
   }
+  next();
 };
 
 export const requireAdmin = (req, res, next) => {

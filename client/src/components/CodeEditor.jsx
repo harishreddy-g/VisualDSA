@@ -7,12 +7,13 @@ const LANG_MAP = {
   Java: 'java',
   C: 'c',
   'C++': 'cpp',
+  'C#': 'csharp',
   Python: 'python',
 };
 
 function EditorLoader() {
   return (
-    <div className="flex h-full min-h-[320px] items-center justify-center bg-[#0d1117]">
+    <div className="flex h-full min-h-[320px] items-center justify-center bg-[#100d1c]">
       <div className="flex flex-col items-center gap-3">
         <Loader2 size={24} className="animate-spin text-cyan-400" />
         <p className="text-xs text-slate-500">Loading editor...</p>
@@ -49,7 +50,7 @@ export default function CodeEditor({ value, onChange, language = 'JavaScript', h
         spellCheck={false}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="code-editor block min-h-60 w-full resize-y bg-[#0d1117] p-4 text-base leading-6 text-slate-100 focus-visible:outline-offset-[-2px]"
+        className="code-editor block min-h-60 w-full resize-y bg-[#100d1c] p-4 text-base leading-6 text-slate-100 focus-visible:outline-offset-[-2px]"
         style={{ height, tabSize: 2 }}
       />
     );
@@ -57,30 +58,30 @@ export default function CodeEditor({ value, onChange, language = 'JavaScript', h
 
   function handleEditorWillMount(monaco) {
     // Define a custom dark theme matching the app palette
-    monaco.editor.defineTheme('dsaflow-dark', {
+    monaco.editor.defineTheme('midnight-violet', {
       base: 'vs-dark',
       inherit: true,
       rules: [
-        { token: 'keyword', foreground: '22d3ee', fontStyle: 'bold' },
-        { token: 'string', foreground: 'a5f3fc' },
-        { token: 'number', foreground: 'fbbf24' },
-        { token: 'comment', foreground: '475569', fontStyle: 'italic' },
-        { token: 'identifier', foreground: 'e2e8f0' },
-        { token: 'delimiter', foreground: '94a3b8' },
-        { token: 'type', foreground: 'a78bfa' },
+        { token: 'keyword', foreground: 'd4a6ff', fontStyle: 'bold' },
+        { token: 'string', foreground: '9de6c8' },
+        { token: 'number', foreground: 'ffd18e' },
+        { token: 'comment', foreground: '9890b3', fontStyle: 'italic' },
+        { token: 'identifier', foreground: 'f3efff' },
+        { token: 'delimiter', foreground: 'c0b9d6' },
+        { token: 'type', foreground: 'a4b4ff' },
       ],
       colors: {
-        'editor.background': '#0d1117',
-        'editor.foreground': '#e2e8f0',
-        'editor.lineHighlightBackground': '#161b22',
-        'editorLineNumber.foreground': '#334155',
-        'editorLineNumber.activeForeground': '#64748b',
-        'editor.selectionBackground': '#1e40af55',
-        'editorCursor.foreground': '#22d3ee',
-        'editorIndentGuide.background': '#1e293b',
-        'editorIndentGuide.activeBackground': '#334155',
-        'scrollbarSlider.background': '#33415540',
-        'scrollbarSlider.hoverBackground': '#47556980',
+        'editor.background': '#100d1c',
+        'editor.foreground': '#f3efff',
+        'editor.lineHighlightBackground': '#211932',
+        'editorLineNumber.foreground': '#75678e',
+        'editorLineNumber.activeForeground': '#e4d6ff',
+        'editor.selectionBackground': '#9359e06b',
+        'editorCursor.foreground': '#d4a6ff',
+        'editorIndentGuide.background': '#312845',
+        'editorIndentGuide.activeBackground': '#75678e',
+        'scrollbarSlider.background': '#75678e40',
+        'scrollbarSlider.hoverBackground': '#9890b380',
       },
     });
   }
@@ -112,7 +113,7 @@ export default function CodeEditor({ value, onChange, language = 'JavaScript', h
     <MonacoEditor
       height={height}
       language={monacoLang}
-      theme="dsaflow-dark"
+      theme="midnight-violet"
       value={value}
       onChange={(val) => onChange(val ?? '')}
       loading={<EditorLoader />}

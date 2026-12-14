@@ -52,7 +52,8 @@ export const getProblemBySlug = async (req, res) => {
     const problem = await Problem.findOne({ slug: req.params.slug }).select('-testCases -solution');
     if (!problem) return res.status(404).json({ message: 'Problem not found' });
     const statement = { ...problem.toObject({ flattenMaps: true }), ...getCuratedProblem(problem.slug) };
-    res.json({ ...statement, starterCode: getPracticeStarters(statement), runnerLanguages: getRunnerLanguages(problem) });
+    const starterCode = getPracticeStarters(statement);
+    res.json({ ...statement, starterCode, languages: Object.keys(starterCode), runnerLanguages: getRunnerLanguages(problem) });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

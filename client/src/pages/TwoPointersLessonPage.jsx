@@ -101,7 +101,7 @@ export default function TwoPointersLessonPage() {
             </div>
           </div>
 
-          <form onSubmit={(event) => { event.preventDefault(); load(draft); }}>
+          <form onSubmit={(event) => { event.preventDefault(); trace.withPlaybackAccess(load)(draft); }}>
             <label htmlFor="palindrome-input" className="text-sm font-medium text-slate-200">String to trace</label>
             <div className="mt-1.5 flex flex-wrap gap-2">
               <input id="palindrome-input" value={draft} onChange={(event) => { setDraft(event.target.value); setInputError(''); }} maxLength={traceLimit} autoCapitalize="off" autoComplete="off" spellCheck={false} aria-invalid={Boolean(inputError)} aria-describedby={inputError ? 'palindrome-input-error' : undefined} className="min-h-10 min-w-[9rem] flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 font-mono text-base text-white" />

@@ -7,11 +7,36 @@ import { foundationExercises } from '../../../shared/foundationExercises.mjs';
 import { getPracticeStarters } from '../../../shared/practice/starters.mjs';
 import { expandedPractice, practiceCasesFromArguments } from '../../../shared/practice/catalog.mjs';
 import { expandedGradingCases } from './expandedGradingCases.js';
+import { compiled } from '../../../shared/practice/signatures.mjs';
+import { nativeRequest, nativeResults } from './nativeJudge.js';
 
 const runtimes = {
   JavaScript: { name: 'javascript', versionKey: 'PISTON_JAVASCRIPT_VERSION', filename: 'main.js' },
   Python: { name: 'python', versionKey: 'PISTON_PYTHON_VERSION', filename: 'main.py' },
+  Java: { name: 'java', versionKey: 'PISTON_JAVA_VERSION', filename: 'Main.java' },
+  C: { name: 'c', versionKey: 'PISTON_C_VERSION', filename: 'main.c' },
+  'C++': { name: 'c++', versionKey: 'PISTON_CPP_VERSION', filename: 'main.cpp' },
+  'C#': { name: 'csharp', versionKey: 'PISTON_CSHARP_VERSION', filename: 'Main.cs' },
 };
+
+let installed;
+export async function discoverRuntimes() {
+  if (!process.env.PISTON_EXECUTE_URL) return;
+  try {
+    const response = await fetch(new URL('runtimes', process.env.PISTON_EXECUTE_URL), {
+      signal: AbortSignal.timeout(3500), redirect: 'error',
+    });
+    if (!response.ok) return;
+    const entries = await response.json();
+    installed = {};
+    for (const [language, runtime] of Object.entries(runtimes)) {
+      const version = process.env[runtime.versionKey];
+      const found = entries.find(entry => [entry.language, ...(entry.aliases || [])].includes(runtime.name)
+        && (!version || version === '*' || version === entry.version));
+      if (found) installed[language] = { version: found.version, name: found.language };
+    }
+  } catch { /* Explicit versions still work with judges that do not support discovery. */ }
+}
 
 const bracketGradingCases = [
   ...validParentheses.publicCases,
@@ -113,7 +138,7 @@ export function getRunnerLanguages(problem) {
   if (!process.env.PISTON_EXECUTE_URL) return [];
   const definition = getCuratedProblem(problem.slug) || problem;
   const starters = getPracticeStarters(definition);
-  return Object.keys(runtimes).filter((language) => process.env[runtimes[language].versionKey]
+  return Object.keys(runtimes).filter((language) => (installed ? installed[language] : process.env[runtimes[language].versionKey])
     && starters[language]);
 }
 
@@ -132,10 +157,11 @@ try {
   load = new Function('"use strict";\\n' + code + '\\n;return ${functionName};');
 } catch (error) {
   if (!(error instanceof SyntaxError)) throw error;
-  console.log(JSON.stringify({ syntaxError: true }));
+  console.log(JSON.stringify({ syntaxError: true, diagnostic: error.message }));
   process.exit(0);
 }
-const outputs = inputs.map((args) => {
+const outputs = inputs.map((args, index) => {
+  console.error('@vdcase:' + index);
   const actual = load()(...args);
   return { actual: ${mutatesInput ? 'actual === undefined ? args[0] : actual' : 'actual'} };
 });
@@ -147,11 +173,12 @@ function executePython(functionName, mutatesInput) {
 data = json.load(sys.stdin)
 try:
     program = compile(data['code'], 'solution.py', 'exec')
-except SyntaxError:
-    print(json.dumps({'syntaxError': True}))
+except SyntaxError as error:
+    print(json.dumps({'syntaxError': True, 'diagnostic': f'Line {error.lineno}: {error.msg}'}))
     sys.exit(0)
 outputs = []
-for args in data['inputs']:
+for index, args in enumerate(data['inputs']):
+    print('@vdcase:' + str(index), file=sys.stderr, flush=True)
     scope = {}
     exec(program, scope)
     actual = scope['${functionName}'](*args)
@@ -167,11 +194,11 @@ function matches(slug, actual, expected) {
   return JSON.stringify(actual) === JSON.stringify(expected);
 }
 
-export async function evaluateSubmission({ language, code, problem, submit = false }) {
+export async function evaluateSubmission({ language, code, problem, submit = false, probes }) {
   const curated = curatedProblems.get(problem.slug);
   const definition = curated?.definition || problem;
   const { functionName, slug } = definition;
-  const testCases = curated
+  const testCases = !submit && probes ? probes : curated
     ? (submit ? curated.gradingCases : definition.publicCases)
     : (submit ? problem.testCases : problem.testCases?.slice(0, 2));
 
@@ -181,44 +208,68 @@ export async function evaluateSubmission({ language, code, problem, submit = fal
 
   const runtime = runtimes[language];
   const mutatesInput = slug === 'reverse-string';
-  const content = language === 'JavaScript' ? executeJavaScript(functionName, mutatesInput) : executePython(functionName, mutatesInput);
-  let run;
+  const native = compiled.includes(language) ? nativeRequest(language, definition, code, testCases) : null;
+  const content = native?.content ?? (language === 'JavaScript' ? executeJavaScript(functionName, mutatesInput) : executePython(functionName, mutatesInput));
+  let run, compilation;
   activeRuns += 1;
   try {
     const response = await fetch(process.env.PISTON_EXECUTE_URL, {
       method: 'POST',
       redirect: 'error',
-      signal: AbortSignal.timeout(6500),
+      signal: AbortSignal.timeout(native ? 18000 : 6500),
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        language: runtime.name,
-        version: process.env[runtime.versionKey],
+        language: installed?.[language]?.name || runtime.name,
+        version: installed?.[language]?.version || process.env[runtime.versionKey],
         files: [{ name: runtime.filename, content }],
-        stdin: JSON.stringify({ code, inputs: testCases.map(({ input }) => Object.values(input)) }),
-        run_timeout: 2000,
-        run_memory_limit: 128 * 1024 * 1024,
+        stdin: native?.stdin ?? JSON.stringify({ code, inputs: testCases.map(({ input }) => Object.values(input)) }),
+        run_timeout: language === 'Java' ? 3000 : 2000,
+        run_memory_limit: (language === 'Java' || language === 'C#' ? 512 : 128) * 1024 * 1024,
       }),
     });
     if (!response.ok) return verdict('Runner Unavailable');
-    ({ run } = await response.json());
+    ({ run, compile: compilation } = await response.json());
   } catch {
     return verdict('Runner Unavailable');
   } finally {
     activeRuns -= 1;
   }
 
+  if (compilation?.status === 'TO') return verdict('Time Limit Exceeded');
+  if (compilation && (compilation.status || compilation.code !== 0)) {
+    const diagnostic = (compilation.stderr || compilation.stdout || '').slice(0, 1000);
+    return { ...verdict('Compile Error'), diagnostic };
+  }
   if (!run) return verdict('Runner Unavailable');
-  if (run.status === 'TO') return verdict('Time Limit Exceeded');
-  if (run.status || run.code !== 0 || typeof run.stdout !== 'string') return verdict('Runtime Error');
+  function stopped(status) {
+    if (submit) return verdict(status);
+    // Only a public replay can identify a crashing input. Never forward a
+    // student's stderr or case index from a graded submission.
+    const stderr = String(run.stderr || '');
+    const marker = [...stderr.matchAll(/^@vdcase:(\d+)\s*$/gm)].at(-1);
+    const index = Number(marker?.[1]);
+    const item = testCases[index];
+    const diagnostic = stderr.replace(/^@vdcase:\d+\s*$/gm, '').trim().slice(-900) || run.message || verdictMessages[status];
+    const results = item ? [{ case: index + 1, input: item.input, expected: item.expected, passed: false, error: diagnostic }] : [];
+    return { ...verdict(status, results), diagnostic };
+  }
+  if (run.status === 'TO') return stopped('Time Limit Exceeded');
+  // Source-file Java reports compilation errors during the run stage. Only
+  // show run-stage diagnostics from public cases to keep private inputs private.
+  if (language === 'Java' && /error: compilation failed/.test(run.stderr)) {
+    return { ...verdict('Compile Error'), ...(!submit && { diagnostic: run.stderr.slice(0, 1000) }) };
+  }
+  if (run.status || run.code !== 0 || typeof run.stdout !== 'string') return stopped('Runtime Error');
 
   let output;
   try {
-    output = JSON.parse(run.stdout.trim().split('\n').at(-1));
+    output = native ? nativeResults(run.stdout, native.output, testCases.length) : JSON.parse(run.stdout.trim().split('\n').at(-1));
   } catch {
-    return verdict('Runtime Error');
+    return stopped('Runtime Error');
   }
 
-  if (output?.syntaxError === true) return verdict('Compile Error');
+  if (output?.syntaxError === true) return { ...verdict('Compile Error'),
+    ...(!submit && { diagnostic: String(output.diagnostic || '').slice(0, 500) }) };
   if (!Array.isArray(output?.outputs) || output.outputs.length !== testCases.length) return verdict('Runtime Error');
   const results = testCases.map(({ input, expected }, index) => {
     const actual = output.outputs[index]?.actual;
@@ -226,6 +277,7 @@ export async function evaluateSubmission({ language, code, problem, submit = fal
   });
   const passed = results.filter((result) => result.passed).length;
   const status = passed === testCases.length ? 'Accepted' : 'Wrong Answer';
-  if (submit) return { ...verdict(status), message: `${passed} of ${testCases.length} server checks passed.` };
-  return verdict(status, results);
+  const runtimeMs = Number.isFinite(run.cpu_time) ? run.cpu_time : null;
+  if (submit) return { ...verdict(status), runtimeMs, message: `${passed} of ${testCases.length} server checks passed.` };
+  return { ...verdict(status, results), runtimeMs };
 }

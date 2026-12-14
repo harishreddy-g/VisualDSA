@@ -20,6 +20,8 @@ test('signed-in lesson checkpoints and submissions persist in MongoDB and belong
   const judgeUrl = 'http://piston.test/api/v2/execute';
   const settings = {
     JWT_SECRET: randomUUID(),
+    GEMINI_API_KEY: '',
+    GEMINI_GUEST_ACCESS: 'true',
     PISTON_EXECUTE_URL: judgeUrl,
     PISTON_JAVASCRIPT_VERSION: '20.0.0',
     PISTON_PYTHON_VERSION: '3.12.0',
@@ -101,6 +103,23 @@ test('signed-in lesson checkpoints and submissions persist in MongoDB and belong
   const login = (email) => request('/auth/login', 200, { method: 'POST', body: { email, password } });
   const { token } = await login(emails[0]);
   const { token: secondToken } = await login(emails[1]);
+  await request('/auth/session', 401);
+  await request('/auth/session', 401, { token: 'invalid' });
+  const session = await request('/auth/session', 200, { token });
+  assert.ok(session.expiresAt > Date.now());
+  for (const path of ['/problems/binary-search/submit', '/practice/binary-search/submit', '/problems/binary-search/hint', '/problems/binary-search/analyze', '/ai/chat']) {
+    await request(path, 401, { method: 'POST', body: { code: correctCode } });
+  }
+  const question = { messages: [{ role: 'user', content: 'What is binary search?' }] };
+  await request('/ai/chat', 401, { method: 'POST', token: 'expired', body: question });
+  await request('/ai/home', 200, { method: 'POST', body: question });
+  await request('/ai/chat', 200, { method: 'POST', token, body: question });
+  assert.equal(judgedCaseCount, undefined);
+  const sample = await request('/practice/binary-search/run', 200, { method: 'POST', body: { code: correctCode, language: 'JavaScript' } });
+  assert.equal(sample.status, 'Accepted');
+  const practice = await request('/practice/binary-search/submit', 200, { token, method: 'POST', body: { code: correctCode, language: 'JavaScript' } });
+  assert.equal(practice.status, 'Accepted');
+  assert.equal(practice.submission, undefined);
   await request('/progress/me', 401);
   for (const [lesson, field] of Object.entries(lessonProgressFields)) {
     assert.deepEqual(await request(`/progress/me/lessons/${lesson}`, 200, { token, method: 'PUT' }), { [field]: true });
@@ -121,6 +140,7 @@ test('signed-in lesson checkpoints and submissions persist in MongoDB and belong
   assert.deepEqual(legacy.runnerLanguages, ['JavaScript', 'Python']);
   assert.match(legacy.starterCode.Python, /^def reverseString\(s\):/);
   const path = '/problems/binary-search';
+  assert.deepEqual(await request(`${path}/submissions`, 200, { token }), []);
   const run = await request(`${path}/run`, 200, { method: 'POST', body: { code: correctCode } });
   assert.equal(run.status, 'Accepted');
   assert.equal(run.results.length, problem.publicCases.length);

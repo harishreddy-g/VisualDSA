@@ -1,7 +1,9 @@
+import { useVisualizerAction } from '../context/AccessContext';
 import { useMemo, useState } from 'react';
 import { generateLinkedListSteps, linkedListInfo } from '../utils/visualizers';
 
 export default function LinkedListVisualizer() {
+  const play = useVisualizerAction();
   const [nodes, setNodes] = useState([10, 25, 40]);
   const [frontValue, setFrontValue] = useState('');
   const [endValue, setEndValue] = useState('');
@@ -53,14 +55,14 @@ export default function LinkedListVisualizer() {
         <article className="rounded-lg border border-slate-800 bg-slate-900/80 p-6">
           <div className="mb-4 flex flex-wrap gap-3">
             <input value={frontValue} onChange={(e) => setFrontValue(e.target.value)} placeholder="Front value" className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-sm text-slate-100" />
-            <button onClick={insertFront} className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-semibold text-slate-950">Insert Front</button>
+            <button onClick={play(insertFront)} className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-semibold text-slate-950">Insert Front</button>
             <input value={endValue} onChange={(e) => setEndValue(e.target.value)} placeholder="End value" className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-sm text-slate-100" />
-            <button onClick={insertEnd} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Insert End</button>
+            <button onClick={play(insertEnd)} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Insert End</button>
           </div>
           <div className="mb-4 flex flex-wrap gap-3">
             <input value={target} onChange={(e) => setTarget(e.target.value)} placeholder="Delete / Search value" className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-sm text-slate-100" />
-            <button onClick={deleteNode} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Delete Node</button>
-            <button onClick={searchNode} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Search Node</button>
+            <button onClick={play(deleteNode)} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Delete Node</button>
+            <button onClick={play(searchNode)} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Search Node</button>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-800 bg-slate-950 p-4">

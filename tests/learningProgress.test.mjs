@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { apiFetch } from '../client/src/config/api.js';
 import {
   getLearnerSolvedSlugs,
   hasTracedLesson,
@@ -24,6 +25,25 @@ function setUpStorage(context) {
   });
   return storage;
 }
+
+test('a rejected session clears only its own account and preserves editor drafts', async (context) => {
+  const storage = setUpStorage(context);
+  const draft = 'draft:binary-search:JavaScript';
+  storage.setItem(draft, 'function search() {}');
+  storage.setItem('token', 'expired');
+  storage.setItem('user', '{}');
+  context.mock.method(globalThis, 'fetch', async () => Response.json({}, { status: 401 }));
+  await assert.rejects(apiFetch('/auth/session'), { status: 401 });
+  assert.equal(storage.getItem('token'), null);
+  assert.equal(storage.getItem('user'), null);
+  assert.equal(storage.getItem(draft), 'function search() {}');
+
+  storage.setItem('token', 'expired');
+  const slowRequest = apiFetch('/auth/session');
+  storage.setItem('token', 'new-session');
+  await assert.rejects(slowRequest, { status: 401 });
+  assert.equal(storage.getItem('token'), 'new-session');
+});
 
 test('an interrupted checkpoint upload keeps downloaded progress and retries only the pending checkpoint', async (context) => {
   const storage = setUpStorage(context);

@@ -78,7 +78,7 @@ export default function StackLessonPage() {
               ))}
             </div>
           </div>
-          <form onSubmit={(event) => { event.preventDefault(); loadTrace(draft); }}>
+          <form onSubmit={(event) => { event.preventDefault(); trace.withPlaybackAccess(loadTrace)(draft); }}>
             <label htmlFor="bracket-input" className="text-sm font-medium text-slate-200">Bracket string</label>
             <div className="mt-1.5 flex flex-wrap gap-2">
               <input id="bracket-input" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={24} autoComplete="off" spellCheck={false} aria-invalid={Boolean(inputError)} aria-describedby={inputError ? 'bracket-error' : undefined} className="min-h-10 min-w-[9rem] flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 font-mono text-slate-100" />

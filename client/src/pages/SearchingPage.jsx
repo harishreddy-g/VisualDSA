@@ -1,9 +1,12 @@
+import { useAccess, useVisualizerAction } from '../context/AccessContext';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getProblemLesson } from '../data/guidedLessons';
 import { generateSearchSteps, randomArray, searchInfo } from '../utils/visualizers';
 
 export default function SearchingPage() {
+  const play = useVisualizerAction();
+  const { token } = useAccess();
   const [type, setType] = useState('Linear Search');
   const [target, setTarget] = useState(42);
   const [values, setValues] = useState(() => randomArray(10));
@@ -15,12 +18,13 @@ export default function SearchingPage() {
   const latest = steps[steps.length - 1] || { index: -1, comparisons: 0, found: false };
 
   useEffect(() => {
+    if (!token) { setRunning(false); return; }
     if (!running) return;
     const timer = setInterval(() => {
       setStepIndex((prev) => (prev < steps.length - 1 ? prev + 1 : prev));
     }, 350);
     return () => clearInterval(timer);
-  }, [running, steps.length]);
+  }, [running, steps.length, token]);
 
   return (
     <section className="space-y-6">
@@ -38,7 +42,7 @@ export default function SearchingPage() {
               <option>Binary Search</option>
             </select>
             <input value={target} onChange={(e) => setTarget(e.target.value)} className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-sm text-slate-100" />
-            <button onClick={() => setRunning(true)} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Start</button>
+            <button onClick={play(() => setRunning(true))} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Start</button>
             <button onClick={() => setRunning(false)} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Pause</button>
             <button onClick={() => { setRunning(false); setStepIndex(0); }} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Reset</button>
           </div>

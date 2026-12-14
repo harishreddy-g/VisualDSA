@@ -15,7 +15,7 @@ import { expandedPractice } from '../../../shared/practice/catalog.mjs';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const problems = [
+export const problems = [
   { ...twoSum, testCases: twoSum.publicCases },
   { ...validParentheses, testCases: validParentheses.publicCases },
   {
@@ -167,14 +167,17 @@ const problems = [
   },
   ...stackExercises,
   ...[...algorithmExercises, ...foundationExercises, ...expandedPractice].map((problem) => ({ ...problem, testCases: problem.publicCases })),
-];
+].map(problem => {
+  const starterCode = getPracticeStarters(problem);
+  return { ...problem, starterCode, languages: Object.keys(starterCode) };
+});
 
 export const seedProblems = async () => {
   const now = new Date();
   await Problem.bulkWrite(problems.map((problem) => ({
     updateOne: {
       filter: { slug: problem.slug },
-      update: { $setOnInsert: { ...problem, starterCode: getPracticeStarters(problem), createdAt: now, updatedAt: now } },
+      update: { $setOnInsert: { ...problem, createdAt: now, updatedAt: now } },
       upsert: true,
       timestamps: false,
     },

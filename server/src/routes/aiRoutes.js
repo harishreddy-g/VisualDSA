@@ -1,9 +1,14 @@
 import express from 'express';
 import { chat } from '../controllers/aiController.js';
-import { protect } from '../middleware/auth.js';
+import { homeTutorAccess, tutorAccess } from '../middleware/practiceLimits.js';
 
 const router = express.Router();
 
-router.post('/chat', protect, chat);
+router.post('/chat', tutorAccess, chat);
+router.post('/home', homeTutorAccess, (req, res) => {
+  // The public tutor takes general questions only. Never forward exercise context.
+  req.body = { messages: req.body?.messages, context: 'VisualDSA home. Help visitors explore the site and learn DSA concepts.' };
+  return chat(req, res);
+});
 
 export default router;

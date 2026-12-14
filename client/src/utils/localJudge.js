@@ -28,7 +28,7 @@ const frameHtml = `<!doctype html>
   }, { once: true });
 </script>`;
 
-export async function runJavaScriptLocally(code, functionName, testCases, { compare, signal } = {}) {
+export async function runJavaScriptLocally(code, functionName, testCases, { compare, signal, trace = false } = {}) {
   const unavailable = { status: 'Runner Unavailable', message: 'The local JavaScript runner is unavailable for this problem.', results: [], source: 'local' };
   if (!/^[\p{ID_Start}_$][\p{ID_Continue}$]*$/u.test(functionName || '') || !testCases.length || signal?.aborted) return unavailable;
 
@@ -54,7 +54,7 @@ export async function runJavaScriptLocally(code, functionName, testCases, { comp
 
     signal?.addEventListener('abort', abort, { once: true });
     channel.port1.onmessage = ({ data }) => finish(data);
-    frame.onload = () => frame.contentWindow.postMessage({ code, functionName, testCases, compare }, '*', [channel.port2]);
+    frame.onload = () => frame.contentWindow.postMessage({ code, functionName, testCases, compare, trace }, '*', [channel.port2]);
     timer = setTimeout(() => finish(unavailable), timeoutMs + 3000);
     document.body.append(frame);
   });

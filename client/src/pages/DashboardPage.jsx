@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import StudioSummary from '../studio/StudioSummary';
 import { motion } from 'framer-motion';
 import { BarChart3, Bookmark, CheckCircle2, Flame, Map, Target, Trophy, Zap } from 'lucide-react';
 import { apiFetch } from '../config/api';
@@ -14,7 +15,7 @@ const difficultyConfig = {
   Hard: { text: 'text-rose-300', bar: 'bg-rose-400' },
 };
 
-function ProgressRing({ value, max, color = '#22d3ee' }) {
+function ProgressRing({ value, max, color = 'var(--accent)' }) {
   const size = 118;
   const stroke = 10;
   const radius = (size - stroke) / 2;
@@ -24,7 +25,7 @@ function ProgressRing({ value, max, color = '#22d3ee' }) {
 
   return (
     <svg width={size} height={size} className="-rotate-90">
-      <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="#1e293b" strokeWidth={stroke} />
+      <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="#382d51" strokeWidth={stroke} />
       <circle
         cx={size / 2}
         cy={size / 2}
@@ -96,6 +97,7 @@ export default function DashboardPage() {
         </p>
       </motion.div>
 
+      <StudioSummary />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
           { icon: CheckCircle2, label: 'Solved', value: `${solvedProblems.length}/${problems.length}`, color: 'text-emerald-300' },

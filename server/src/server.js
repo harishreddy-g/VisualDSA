@@ -6,6 +6,7 @@ import { connectDB } from '../config/db.js';
 import { getRedis } from '../config/redis.js';
 import { reindexAllProblems } from '../config/solr.js';
 import { seedProblems } from './utils/seed.js';
+import { discoverRuntimes } from './utils/judge.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -22,6 +23,7 @@ if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASSWO
 
 const start = async () => {
   try {
+    await discoverRuntimes();
     await connectDB();
     await getRedis();
 
@@ -29,7 +31,7 @@ const start = async () => {
     await reindexAllProblems(problems);
 
     const listen = (port) => {
-      const server = app.listen(port, () => console.log(`Server running on http://localhost:${port}`));
+      const server = app.listen(port, process.env.API_HOST || undefined, () => console.log(`Server running on http://localhost:${port}`));
       server.on('error', (error) => {
         if (error.code === 'EADDRINUSE') {
           server.close(() => {

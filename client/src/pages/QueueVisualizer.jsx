@@ -1,7 +1,9 @@
+import { useVisualizerAction } from '../context/AccessContext';
 import { useState } from 'react';
 import { generateQueueSteps, queueInfo } from '../utils/visualizers';
 
 export default function QueueVisualizer() {
+  const play = useVisualizerAction();
   const [queue, setQueue] = useState([15, 30, 45]);
   const [value, setValue] = useState('');
   const [message, setMessage] = useState('Enqueue values to add them to the rear of the queue.');
@@ -34,10 +36,10 @@ export default function QueueVisualizer() {
         <article className="rounded-lg border border-slate-800 bg-slate-900/80 p-6">
           <div className="mb-4 flex flex-wrap gap-3">
             <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="Value" className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-sm text-slate-100" />
-            <button onClick={enqueue} className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-semibold text-slate-950">Enqueue</button>
-            <button onClick={dequeue} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Dequeue</button>
-            <button onClick={front} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Front</button>
-            <button onClick={rear} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Rear</button>
+            <button onClick={play(enqueue)} className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-semibold text-slate-950">Enqueue</button>
+            <button onClick={play(dequeue)} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Dequeue</button>
+            <button onClick={play(front)} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Front</button>
+            <button onClick={play(rear)} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Rear</button>
           </div>
           <div className="rounded-lg border border-slate-800 bg-slate-950 p-4">
             <div className="flex flex-wrap items-center gap-3 rounded-lg border border-cyan-400/30 bg-slate-900 p-4">

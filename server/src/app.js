@@ -10,6 +10,7 @@ import adminRoutes from './routes/adminRoutes.js';
 import statsRoutes from './routes/statsRoutes.js';
 import discussionRoutes from './routes/discussionRoutes.js';
 import aiRoutes from './routes/aiRoutes.js';
+import practiceRoutes from './routes/practiceRoutes.js';
 import { isMailConfigured } from '../config/mail.js';
 
 const app = express();
@@ -30,6 +31,7 @@ app.get('/api/health', (_req, res) => res.json({
 app.use('/api/auth', authRoutes);
 app.use('/api/topics', topicRoutes);
 app.use('/api/problems', problemRoutes);
+app.use('/api/practice', practiceRoutes);
 app.use('/api/problems/:slug/discussions', discussionRoutes);
 app.use('/api/progress', progressRoutes);
 app.use('/api/admin', adminRoutes);

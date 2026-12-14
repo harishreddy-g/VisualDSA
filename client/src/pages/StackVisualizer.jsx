@@ -1,9 +1,11 @@
+import { useVisualizerAction } from '../context/AccessContext';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { generateStackSteps, stackInfo } from '../utils/visualizers';
 import { stackLesson } from '../data/guidedLessons';
 
 export default function StackVisualizer() {
+  const play = useVisualizerAction();
   const [stack, setStack] = useState([12, 27, 41]);
   const [value, setValue] = useState('');
   const [message, setMessage] = useState('Push values onto the stack to see the top element update.');
@@ -40,9 +42,9 @@ export default function StackVisualizer() {
         <article className="rounded-lg border border-slate-800 bg-slate-900/80 p-6">
           <div className="mb-4 flex flex-wrap gap-3">
             <input value={value} onChange={(e) => setValue(e.target.value)} aria-label="Stack value" type="number" placeholder="Value" className="min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-sm text-slate-100" />
-            <button onClick={push} className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-semibold text-slate-950">Push</button>
-            <button onClick={pop} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Pop</button>
-            <button onClick={peek} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Peek</button>
+            <button onClick={play(push)} className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-semibold text-slate-950">Push</button>
+            <button onClick={play(pop)} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Pop</button>
+            <button onClick={play(peek)} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Peek</button>
           </div>
           <div className="rounded-lg border border-slate-800 bg-slate-950 p-4">
             <div className="mx-auto flex min-h-[220px] w-full max-w-xs flex-col-reverse rounded-lg border border-cyan-400/30 bg-slate-900 p-4 shadow-inner shadow-cyan-950/30">

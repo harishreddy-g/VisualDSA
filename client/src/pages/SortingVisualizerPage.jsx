@@ -1,8 +1,11 @@
+import { useAccess, useVisualizerAction } from '../context/AccessContext';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { generateSortingSteps, randomArray, sortingInfo } from '../utils/visualizers';
 
 export default function SortingVisualizerPage() {
+  const play = useVisualizerAction();
+  const { token } = useAccess();
   const { algorithm } = useParams();
   const [values, setValues] = useState(() => randomArray(10));
   const [steps, setSteps] = useState([]);
@@ -21,6 +24,7 @@ export default function SortingVisualizerPage() {
   }, [algorithm, values]);
 
   useEffect(() => {
+    if (!token) { setRunning(false); return; }
     if (!running || paused) return;
     intervalRef.current = setInterval(() => {
       setStepIndex((prev) => {
@@ -33,7 +37,7 @@ export default function SortingVisualizerPage() {
     }, Math.max(40, 400 - speed));
 
     return () => clearInterval(intervalRef.current);
-  }, [running, paused, steps.length, speed]);
+  }, [running, paused, steps.length, speed, token]);
 
   const currentStep = steps[stepIndex] || { array: values, left: null, right: null, swapped: false, sorted: [], explanation: 'Ready to start.' };
 
@@ -66,9 +70,9 @@ export default function SortingVisualizerPage() {
         <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-6">
           <div className="mb-4 flex flex-wrap gap-3">
             <button onClick={generateNewArray} className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-semibold text-slate-950">Generate New Array</button>
-            <button onClick={start} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Start</button>
+            <button onClick={play(start)} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Start</button>
             <button onClick={pause} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Pause</button>
-            <button onClick={resume} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Resume</button>
+            <button onClick={play(resume)} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Resume</button>
             <button onClick={reset} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Reset</button>
           </div>
           <div className="mb-4 flex flex-wrap items-center gap-4 text-sm text-slate-200">

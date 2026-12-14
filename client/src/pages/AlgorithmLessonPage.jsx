@@ -66,7 +66,7 @@ function GuidedExercise({ lesson }) {
     event.preventDefault();
     const result = isBinary ? parseSearchInput(draft.numbers, draft.target, 16) : parseWalkthroughInput(slug, draft, true);
     if (result.error) setInputError(result.error);
-    else load(result.input);
+    else trace.withPlaybackAccess(load)(result.input);
   }
 
   return (

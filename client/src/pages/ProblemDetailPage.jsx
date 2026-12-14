@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -22,8 +22,12 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '../config/api';
 import CodeEditor from '../components/CodeEditor';
+import AiAssistant from '../components/AiAssistant';
+import { editorOptions, submissionRoute } from '../utils/attempt';
+import { recordEvent } from '../studio/progress';
 import TwoSumInputs from '../components/TwoSumInputs';
 import { useToast } from '../context/ToastContext';
+import { useAccess } from '../context/AccessContext';
 import { algorithmLessons, arraysLesson, getProblemLesson, stackLesson, supplementalLessons, twoPointersLesson } from '../data/guidedLessons';
 import { getLocalProblem, getStoredSlugs, mergeProblemData, setStoredSlugs } from '../data/problemBank';
 import { createLocalAnalysis, runJavaScriptLocally } from '../utils/localJudge';
@@ -33,6 +37,8 @@ import { evaluatePalindrome, isValidPalindromeInput } from '../utils/palindromeT
 import { buildTwoSumCase } from '../utils/twoSumTrace';
 import { binarySearch, parseSearchInput } from '../utils/searchTrace';
 import { palindromeMaxLength } from '../../../shared/validPalindrome.mjs';
+
+const SubmissionHelp = lazy(() => import('../components/SubmissionHelp'));
 
 const difficultyStyles = {
   Easy: 'text-emerald-300 bg-emerald-400/10 border-emerald-400/30',
@@ -134,10 +140,13 @@ function InterviewTimer({ onExpire }) {
 export default function ProblemDetailPage() {
   const { slug } = useParams();
   const toast = useToast();
+  const { token, requireAccess } = useAccess();
   const [problem, setProblem] = useState(() => getLocalProblem(slug));
   const [loading, setLoading] = useState(!problem);
-  const [language, setLanguage] = useState('JavaScript');
-  const [code, setCode] = useState(() => localStorage.getItem(`draft:${slug}:JavaScript`));
+  const [language, setLanguage] = useState(() => localStorage.getItem('practice-language') || 'JavaScript');
+  const [code, setCode] = useState(null);
+  const [runners, setRunners] = useState(null);
+  const [tutorRequest, setTutorRequest] = useState(null);
   const [activeTab, setActiveTab] = useState('description');
   const [mobilePane, setMobilePane] = useState('problem');
   const [paneWidth, setPaneWidth] = useState(44);
@@ -160,22 +169,28 @@ export default function ProblemDetailPage() {
   const [browserSubmission, setBrowserSubmission] = useState(false);
 
   const localTests = problem?.testCases || [];
-  const onlineLanguages = problem?.runnerLanguages || [];
-  const languages = [...new Set([...(localTests.length ? ['JavaScript'] : []), ...onlineLanguages])]
-    .filter((item) => problem?.starterCode?.[item]);
+  const onlineLanguages = runners || problem?.runnerLanguages || [];
+  const { choices: languages, starters } = useMemo(() => editorOptions(problem), [problem]);
   const currentLanguage = languages.includes(language) ? language : languages[0] || language;
-  const solution = currentLanguage === language && code !== null ? code : localStorage.getItem(`draft:${slug}:${currentLanguage}`) ?? problem?.starterCode?.[currentLanguage] ?? '';
+  const solution = currentLanguage === language && code !== null ? code : localStorage.getItem(`draft:${slug}:${currentLanguage}`) ?? starters[currentLanguage] ?? '';
   const busy = running || submitting;
   const lesson = getProblemLesson(slug);
   const isTwoSum = slug === arraysLesson.problemSlug;
   const isBinary = slug === 'binary-search';
   const usesStructuredInput = !isBinary && (algorithmLessons.includes(lesson) || supplementalLessons.includes(lesson));
   const useBrowserRunner = currentLanguage === 'JavaScript' && localTests.length > 0;
-  const canUseCustom = Boolean(isTwoSum || isBinary || stringTest || usesStructuredInput) && useBrowserRunner;
-  const canChooseSubmissionMode = useBrowserRunner && Boolean(localStorage.getItem('token')) && onlineLanguages.includes(currentLanguage);
+  const canUseCustom = Boolean(isTwoSum || isBinary || stringTest || usesStructuredInput);
+  const canChooseSubmissionMode = useBrowserRunner && Boolean(token) && onlineLanguages.includes(currentLanguage);
   const isBookmarked = bookmarks.includes(slug);
   const isSolved = getLearnerSolvedSlugs().includes(slug);
-  const token = localStorage.getItem('token');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    apiFetch('/practice/languages', { signal: controller.signal }).then(data => {
+      if (Array.isArray(data.languages)) setRunners(data.languages);
+    }).catch(() => { if (!controller.signal.aborted) setRunners([]); });
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -228,7 +243,12 @@ export default function ProblemDetailPage() {
     });
   };
 
-  const executeCode = async ({ submit = false, practice = browserSubmission } = {}) => {
+  const executeCode = (options = {}) => {
+    if (options.submit) return requireAccess('submit', () => runCode(options));
+    return runCode(options);
+  };
+
+  const runCode = async ({ submit = false, practice = browserSubmission } = {}) => {
     if (!problem || execution.current || !solution.trim() || !languages.length) return;
     const custom = !submit && canUseCustom && testMode === 'custom';
     setInputError('');
@@ -264,21 +284,45 @@ export default function ProblemDetailPage() {
       const submissionToken = localStorage.getItem('token');
       const signedIn = Boolean(submissionToken);
       const serverSupportsLanguage = onlineLanguages.includes(currentLanguage);
-      const useServer = !custom && serverSupportsLanguage && (!useBrowserRunner || (submit && signedIn && !practice));
-      canRetryInBrowser = submit && useServer && useBrowserRunner;
+      const route = submissionRoute({ language: currentLanguage, hasBrowserTests: !!localTests.length,
+        configured: serverSupportsLanguage, signedIn, browserPractice: practice, submit });
+      if (route === 'signin') return requireAccess('submit', () => runCode({ submit, practice }));
+      canRetryInBrowser = submit && route === 'account' && useBrowserRunner;
       let data;
-      if (useServer && submit && !signedIn) {
-        data = { status: 'Runner Unavailable', message: 'Sign in to submit this language. You can still run the sample tests.', results: [] };
-      } else if (useServer) {
-        data = await apiFetch(`/problems/${slug}/${submit ? 'submit' : 'run'}`, {
+      let failure;
+      const started = performance.now();
+      if (route !== 'browser') {
+        const mode = custom ? 'probe' : submit ? 'submit' : 'run';
+        const endpoint = route === 'account' ? '/problems/' : '/practice/';
+        data = await apiFetch(endpoint + slug + '/' + mode, {
           method: 'POST',
-          body: JSON.stringify({ code: solution, language: currentLanguage }),
+          body: JSON.stringify({ code: solution, language: currentLanguage, cases: custom ? [customCase] : undefined }),
           signal: controller.signal,
         });
+        if (!data.status) throw new Error('The compiler service is offline. Start the API and the isolated judge.');
+        if (route === 'practice') data.source = 'local';
+        if (submit && data.status === 'Compile Error' && !data.diagnostic) {
+          const sample = await apiFetch('/practice/' + slug + '/run', {
+            method: 'POST', signal: controller.signal, body: JSON.stringify({ code: solution, language: currentLanguage }),
+          }).catch(() => null);
+          data.diagnostic = sample?.diagnostic;
+        }
       } else {
         const testCases = custom ? [customCase]
-          : submit ? localTests : localTests.slice(0, problem.sampleCount);
+          : submit ? [...localTests] : localTests.slice(0, problem.sampleCount);
+        if (submit) {
+          const { edgeCase } = await import('../studio/edgeCases');
+          const extra = edgeCase(problem);
+          if (extra) testCases.push(extra);
+          else if (lesson) {
+            const { practiceCases } = await import('../studio/challenges');
+            for (const item of practiceCases(slug)) {
+              if (!testCases.some(test => JSON.stringify(test.input) === JSON.stringify(item.input))) testCases.push(item);
+            }
+          }
+        }
         data = await runJavaScriptLocally(solution, problem.functionName, testCases, { compare: problem.comparison, signal: controller.signal });
+        failure = data.results?.slice(0, problem.sampleCount ?? 2).find(item => !item.passed);
         if (submit && data.results.length) {
           const passed = data.results.filter((result) => result.passed).length;
           data.message = `${passed} of ${data.results.length} practice checks passed on this device.`;
@@ -290,9 +334,10 @@ export default function ProblemDetailPage() {
         }
       }
 
-      if (controller.signal.aborted || (useServer && submit && submissionToken !== localStorage.getItem('token'))) return;
+      if (controller.signal.aborted || submissionToken !== localStorage.getItem('token')) return;
       const kind = submit ? 'submission' : custom ? 'custom' : 'samples';
-      setResults({ ...data, kind, canRetryInBrowser: canRetryInBrowser && data.status === 'Runner Unavailable' });
+      setResults({ ...data, kind, code: solution, language: currentLanguage, elapsed: Math.round(performance.now() - started),
+        failure: failure || data.results?.find(item => !item.passed), canRetryInBrowser: canRetryInBrowser && data.status === 'Runner Unavailable' });
       if (submit && data.status !== 'Runner Unavailable') {
         const entry = {
           id: data.submission?._id || (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}`),
@@ -308,12 +353,20 @@ export default function ProblemDetailPage() {
         }
         setSubmissions((current) => mergeSubmissionHistory([entry], current));
       }
+      if (getLocalProblem(slug) && (['Wrong Answer', 'Runtime Error', 'Compile Error', 'Time Limit Exceeded'].includes(data.status) || (submit && data.status === 'Accepted'))) {
+        recordEvent(slug, kind, data.status === 'Accepted', currentLanguage + ' · ' + data.status);
+      }
 
       if (submit && data.status === 'Accepted') {
         toast.success('Accepted. Progress saved.');
       }
     } catch (error) {
-      if (!controller.signal.aborted) setResults({ status: 'Runner Unavailable', message: error.message, kind: submit ? 'submission' : 'samples', results: [], canRetryInBrowser });
+      if (submit && error.status === 401 && !controller.signal.aborted) {
+        return requireAccess('submit', () => runCode({ submit, practice }));
+      }
+      const message = ['Failed to fetch', 'Request failed'].includes(error.message)
+        ? 'Could not reach the compiler. Check the API connection or try JavaScript browser practice.' : error.message;
+      if (!controller.signal.aborted) setResults({ status: 'Runner Unavailable', message, kind: submit ? 'submission' : 'samples', results: [], canRetryInBrowser });
     } finally {
       if (!controller.signal.aborted) setBusy(false);
       execution.current = null;
@@ -330,7 +383,8 @@ export default function ProblemDetailPage() {
         body: JSON.stringify({ code: solution, language: currentLanguage }),
       });
       setAnalysis(remote);
-    } catch {
+    } catch (error) {
+      if (error.status === 401) return requireAccess('assistant', analyzeCode);
       setAnalysis(createLocalAnalysis(problem));
     } finally {
       setAnalysisLoading(false);
@@ -406,10 +460,6 @@ export default function ProblemDetailPage() {
         <div className="flex flex-wrap items-center gap-2">
           {lesson && <Link to={lesson.path} className="min-h-9 rounded-lg border border-slate-700 px-3 py-2 text-sm font-semibold text-cyan-200 hover:bg-slate-900">{lesson.label}</Link>}
           <div className="hidden sm:block"><InterviewTimer onExpire={onTimerExpire} /></div>
-          <button onClick={() => { setMobilePane('problem'); analyzeCode(); }} disabled={analysisLoading} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-violet-500/40 bg-violet-500/10 px-3 text-sm font-semibold text-violet-200 disabled:opacity-60">
-            {analysisLoading ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />}
-            Analyze
-          </button>
           <button onClick={() => { setMobilePane('problem'); setActiveTab('hints'); }} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 text-sm font-semibold text-cyan-200">
             <Sparkles size={14} />
             Hint
@@ -583,10 +633,13 @@ export default function ProblemDetailPage() {
           }}
         />
 
-        <div className={`${mobilePane === 'problem' ? 'hidden' : 'flex'} min-w-0 flex-col bg-[#0d1117] lg:flex`}>
+        <div className={`${mobilePane === 'problem' ? 'hidden' : 'flex'} min-w-0 flex-col bg-[#100d1c] lg:flex`}>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-3 py-2.5 sm:px-4">
             <div className="relative">
-              <select aria-label="Language" disabled={busy || !languages.length} value={currentLanguage} onChange={(event) => { setLanguage(event.target.value); setCode(null); setResults(null); }} className="h-10 appearance-none rounded-lg border border-slate-700 bg-slate-900 py-1.5 pl-3 pr-8 text-sm font-semibold text-slate-100">
+              <select aria-label="Language" disabled={busy || !languages.length} value={currentLanguage} onChange={(event) => {
+                localStorage.setItem('practice-language', event.target.value);
+                setLanguage(event.target.value); setCode(null); setResults(null); setAnalysis(null); setTestMode('samples'); setInputError(''); setTutorRequest(null);
+              }} className="h-10 appearance-none rounded-lg border border-slate-700 bg-slate-900 py-1.5 pl-3 pr-8 text-sm font-semibold text-slate-100">
                 {!languages.length && <option value={currentLanguage}>No runner available</option>}
                 {languages.map((item) => <option key={item} value={item}>{item}</option>)}
               </select>
@@ -608,9 +661,13 @@ export default function ProblemDetailPage() {
           </label>}
 
           <div id="workspace-code" className={`${mobilePane === 'code' ? 'block' : 'hidden'} lg:block`}>
-            {languages.length > 0 ? <CodeEditor value={solution} onChange={changeCode} language={currentLanguage} height="clamp(260px, 42vh, 480px)" />
+            {languages.length > 0 ? <CodeEditor key={currentLanguage} value={solution} onChange={changeCode} language={currentLanguage} height="clamp(260px, 42vh, 480px)" />
               : <p className="p-4 text-sm text-slate-300">This problem needs an online runner. Check back when it is available.</p>}
-            {languages.length > 0 && <p className="border-t border-slate-800 px-4 py-2 text-xs text-slate-400">Drafts save on this device. {onlineLanguages.includes(currentLanguage) ? 'Online grading is configured.' : 'JavaScript practice runs in your browser.'}</p>}
+            {languages.length > 0 && <p className="border-t border-slate-800 px-4 py-2 text-xs text-slate-400">
+              {useBrowserRunner ? 'Run examples in your browser.' : onlineLanguages.includes(currentLanguage) ? currentLanguage + ' compiler ready.' :
+                runners === null ? 'Checking compiler…' : currentLanguage + ' needs the API and its Piston runtime. You can still edit your draft.'}
+              {' '}Drafts save on this device.
+            </p>}
           </div>
 
           <div id="workspace-results" className={`${mobilePane === 'results' ? 'block' : 'hidden'} border-t border-slate-800 bg-slate-950 lg:block`}>
@@ -624,6 +681,20 @@ export default function ProblemDetailPage() {
                 </span>
               )}
             </div>
+            {results?.kind === 'submission' && results.status !== 'Runner Unavailable' && (
+              <Suspense fallback={<p className="p-3">Preparing feedback…</p>}>
+                <SubmissionHelp problem={problem} attempt={results} changed={solution !== results.code}
+                  ask={text => setTutorRequest({ text })} edit={() => {
+                    setMobilePane('code');
+                    requestAnimationFrame(() => document.getElementById('workspace-code')?.scrollIntoView({ block: 'center' }));
+                  }}
+                  analyze={() => requireAccess('assistant', () => {
+                    setMobilePane('problem');
+                    analyzeCode();
+                    requestAnimationFrame(() => document.getElementById('workspace-problem')?.scrollIntoView({ block: 'center' }));
+                  })} />
+              </Suspense>
+            )}
             {canUseCustom && (
               <div className="space-y-2 border-b border-slate-800 p-3">
                 <label className="flex flex-wrap items-center gap-2 text-sm text-slate-300">Run against
@@ -647,8 +718,9 @@ export default function ProblemDetailPage() {
             )}
             <div className="p-3 lg:max-h-64 lg:overflow-y-auto" aria-live="polite" aria-busy={busy}>
               {busy && <p className="text-sm text-slate-300">{submitting ? 'Checking your submission…' : 'Running tests…'}</p>}
-              {!results && !busy && <p className="text-sm text-slate-400">Run to see how your solution performs on sample tests. Submit to record a verdict.</p>}
-              {results?.message && <p className="mb-3 text-sm text-slate-300">{results.message}</p>}
+              {!results && !busy && <p className="text-sm text-slate-400">Run examples first. Submit for feedback on bugs and performance.</p>}
+              {results?.message && (results.kind !== 'submission' || results.status === 'Runner Unavailable') && <p className="mb-3 text-sm text-slate-300">{results.message}</p>}
+              {results?.diagnostic && results.kind !== 'submission' && <pre className="whitespace-pre-wrap break-all text-xs text-rose-300">{results.diagnostic}</pre>}
               {results?.canRetryInBrowser && (
                 <button type="button" onClick={() => executeCode({ submit: true, practice: true })} disabled={busy || !useBrowserRunner || !solution.trim()} className="min-h-10 rounded-lg border border-slate-700 px-3 text-sm font-semibold text-cyan-200 hover:bg-slate-900 disabled:opacity-50">
                   Submit on this device
@@ -673,6 +745,8 @@ export default function ProblemDetailPage() {
           </div>
         </div>
       </div>
+      <AiAssistant key={currentLanguage} request={tutorRequest} problem={problem} language={currentLanguage} draft={solution}
+        attempt={results?.kind === 'submission' && results.code ? results : null} />
     </section>
   );
 }

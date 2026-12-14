@@ -34,10 +34,12 @@ services:
     environment:
       PORT: 5000
       MONGO_URI: mongodb://mongo:27017/dsaflow
-      JWT_SECRET: docker-dev-secret
+      JWT_SECRET: ${JWT_SECRET:-}
       REDIS_URL: redis://redis:6379
       SOLR_URL: http://solr:8983/solr/problems
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_GUEST_ACCESS: ${GEMINI_GUEST_ACCESS:-true}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-flash-lite-latest}
       FRONTEND_URL: http://localhost:8080
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
@@ -48,6 +50,10 @@ services:
       PISTON_EXECUTE_URL: ${PISTON_EXECUTE_URL:-}
       PISTON_JAVASCRIPT_VERSION: ${PISTON_JAVASCRIPT_VERSION:-}
       PISTON_PYTHON_VERSION: ${PISTON_PYTHON_VERSION:-}
+      PISTON_JAVA_VERSION: ${PISTON_JAVA_VERSION:-}
+      PISTON_C_VERSION: ${PISTON_C_VERSION:-}
+      PISTON_CPP_VERSION: ${PISTON_CPP_VERSION:-}
+      PISTON_CSHARP_VERSION: ${PISTON_CSHARP_VERSION:-}
     depends_on:
       - mongo
       - redis

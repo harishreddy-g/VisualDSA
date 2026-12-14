@@ -1,3 +1,4 @@
+import { useVisualizerAction } from '../context/AccessContext';
 import { useMemo, useState } from 'react';
 import { generateTreeSteps, treeInfo } from '../utils/visualizers';
 
@@ -74,6 +75,7 @@ function postorder(node, result = []) {
 }
 
 export default function TreeVisualizer() {
+  const play = useVisualizerAction();
   const [tree, setTree] = useState(insertBST(null, 50));
   const [value, setValue] = useState('');
   const [message, setMessage] = useState('Insert values to build the BST.');
@@ -149,13 +151,13 @@ export default function TreeVisualizer() {
         <article className="rounded-lg border border-slate-800 bg-slate-900/80 p-6">
           <div className="mb-4 flex flex-wrap gap-3">
             <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="Value" className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-sm text-slate-100" />
-            <button onClick={insert} className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-semibold text-slate-950">BST Insert</button>
-            <button onClick={remove} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">BST Delete</button>
-            <button onClick={search} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">BST Search</button>
+            <button onClick={play(insert)} className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-semibold text-slate-950">BST Insert</button>
+            <button onClick={play(remove)} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">BST Delete</button>
+            <button onClick={play(search)} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">BST Search</button>
           </div>
           <div className="mb-4 flex gap-2">
             {['Inorder', 'Preorder', 'Postorder'].map((item) => (
-              <button key={item} onClick={() => handleModeChange(item)} className={`rounded-lg px-3 py-2 text-xs font-semibold ${mode === item ? 'bg-cyan-400 text-slate-950' : 'border border-slate-700 text-slate-100'}`}>{item}</button>
+              <button key={item} onClick={play(() => handleModeChange(item))} className={`rounded-lg px-3 py-2 text-xs font-semibold ${mode === item ? 'bg-cyan-400 text-slate-950' : 'border border-slate-700 text-slate-100'}`}>{item}</button>
             ))}
           </div>
           <div className="mb-4 rounded-lg border border-slate-800 bg-slate-950 p-4 text-sm text-slate-200">{traversalLabel}</div>
@@ -163,15 +165,15 @@ export default function TreeVisualizer() {
             <svg viewBox={`0 0 ${TREE_WIDTH} ${TREE_HEIGHT}`} className="h-[420px] w-full">
               <defs>
                 <marker id="treeArrow" markerWidth="10" markerHeight="10" refX="6" refY="3" orient="auto">
-                  <path d="M0,0 L0,6 L6,3 z" fill="#22d3ee" />
+                  <path d="M0,0 L0,6 L6,3 z" fill="var(--accent-strong)" />
                 </marker>
               </defs>
               {layout.edges.map((edge, index) => (
-                <line key={`edge-${index}`} x1={edge.from.x} y1={edge.from.y} x2={edge.to.x} y2={edge.to.y} stroke="#22d3ee" strokeWidth="2.5" markerEnd="url(#treeArrow)" />
+                <line key={`edge-${index}`} x1={edge.from.x} y1={edge.from.y} x2={edge.to.x} y2={edge.to.y} stroke="var(--accent-strong)" strokeWidth="2.5" markerEnd="url(#treeArrow)" />
               ))}
               {layout.nodes.map((node) => (
                 <g key={node.id}>
-                  <circle cx={node.x} cy={node.y} r="28" fill={activeValues.includes(node.value) ? '#22d3ee' : '#0f172a'} stroke={activeValues.includes(node.value) ? '#67e8f9' : '#38bdf8'} strokeWidth="3" className="animate-pulse" />
+                  <circle cx={node.x} cy={node.y} r="28" fill={activeValues.includes(node.value) ? '#7438b8' : 'var(--surface)'} stroke={activeValues.includes(node.value) ? '#e7ceff' : 'var(--accent-strong)'} strokeWidth="3" className="animate-pulse" />
                   <text x={node.x} y={node.y + 5} textAnchor="middle" fontSize="13" fontWeight="700" fill="white">{node.value}</text>
                 </g>
               ))}

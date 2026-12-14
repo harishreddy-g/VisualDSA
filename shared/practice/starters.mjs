@@ -1,3 +1,5 @@
+import { compiled, nativeStarter } from './signatures.mjs';
+
 export function pythonStarter(functionName, parameters, instruction = 'Write your solution here.') {
   return `def ${functionName}(${parameters.join(', ')}):\n    # ${instruction}\n    pass\n`;
 }
@@ -15,7 +17,14 @@ const legacyParameters = {
 export function getPracticeStarters(problem) {
   const stored = problem.starterCode;
   const starterCode = stored instanceof Map ? Object.fromEntries(stored) : stored || {};
-  if (starterCode.Python || !Object.hasOwn(legacyParameters, problem.slug)) return starterCode;
-  const instruction = problem.slug === 'reverse-string' ? 'Reverse s in place.' : undefined;
-  return { ...starterCode, Python: pythonStarter(problem.functionName, legacyParameters[problem.slug], instruction) };
+  const result = { ...starterCode };
+  if (!result.Python && Object.hasOwn(legacyParameters, problem.slug)) {
+    result.Python = pythonStarter(problem.functionName, legacyParameters[problem.slug],
+      problem.slug === 'reverse-string' ? 'Reverse s in place.' : undefined);
+  }
+  for (const lang of compiled) {
+    const template = nativeStarter(problem, lang);
+    if (template) result[lang] = template;
+  }
+  return result;
 }

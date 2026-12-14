@@ -1,11 +1,52 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpen, CheckCircle2, Layers } from 'lucide-react';
+import { reviewQueue } from '../studio/progress';
+import { ArrowDownWideNarrow, ArrowRight, BookOpen, CalendarDays, CheckCircle2, Layers, MoveHorizontal, Search } from 'lucide-react';
 import { problemBank, roadmapTracks } from '../data/problemBank';
 import { guidedLessons } from '../data/guidedLessons';
 import { getLearnerSolvedSlugs, hasTracedLesson, readLessonProgress, recentSolves } from '../utils/learningProgress';
+import './today.css';
+
+const patternIcons = [Layers, MoveHorizontal, Search, ArrowDownWideNarrow];
+
+// The two illuminated branches trace a search for 1 in a binary search tree.
+function SearchTree() {
+  return (
+    <div className="search-tree" aria-hidden="true">
+      <div className="tree-floor" />
+      <svg viewBox="0 0 100 60" fill="none" className="tree-branches">
+        <path d="M50 10 C50 22 73 15 73 30 M27 30 C27 40 37 38 37 50 M73 30 C73 40 63 38 63 50 M73 30 C73 41 89 38 89 50" />
+        <path className="lit-branch" d="M50 10 C50 22 27 15 27 30 C27 41 11 38 11 50" />
+      </svg>
+      {[[8], [3, 10], [1, 6, 9, 14]].map((row, depth) => (
+        <div className="tree-level" key={depth} data-depth={depth}>
+          {row.map(value => <span className="glass-block" key={value}><b>{value}</b></span>)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ArrayTiles() {
+  return (
+    <div aria-hidden="true" className="array-tiles">
+      {[2, 7, 11, 15, 0, 1, 2, 3].map((number, index) => (
+        <span className="glass-block" key={index}><b>{number}</b></span>
+      ))}
+    </div>
+  );
+}
+
+function LinkedBlocks() {
+  return (
+    <div className="linked-blocks" aria-hidden="true">
+      <span className="glass-block" /><span className="glass-block" /><span className="glass-block" />
+    </div>
+  );
+}
 
 export default function HomePage() {
   const solved = new Set(getLearnerSolvedSlugs());
+  const due = reviewQueue().filter(item => item.dueNow);
   const dailyProblem = problemBank[Math.floor(Date.now() / 86400000) % problemBank.length];
   const nextProblem = problemBank.find(({ slug }) => !solved.has(slug));
   const available = guidedLessons.filter(({ problemSlug }) => !solved.has(problemSlug));
@@ -18,56 +59,92 @@ export default function HomePage() {
   const activity = recentSolves(problemBank).slice(0, 3);
 
   return (
-    <section className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-white">Today</h1>
-          <p className="mt-2 text-sm text-slate-300">Learn a pattern, trace an example, and solve a problem.</p>
+    <section className="today">
+      <header className="practice-hero">
+        <div className="hero-copy">
+          <h1>Practice <span>algorithms</span></h1>
+          <p>Choose a problem, run your code, then submit to see what to improve.</p>
+          <div className="hero-actions">
+            <Link to="/problems" className="browse-button">Browse problems <ArrowRight /></Link>
+            <Link to="/dashboard" className="solve-count">
+              <svg viewBox="0 0 40 40" aria-hidden="true" fill="none" strokeWidth="6">
+                <circle cx="20" cy="20" r="16" stroke="var(--track)" />
+                {solvedCount > 0 && (
+                  <circle cx="20" cy="20" r="16" stroke="currentColor" strokeLinecap="round"
+                    pathLength="100" strokeDasharray={`${100 * solvedCount / problemBank.length} 100`} transform="rotate(-90 20 20)" />
+                )}
+              </svg>
+              {solvedCount} of {problemBank.length} problems solved
+            </Link>
+          </div>
+          {due.length > 0 && <Link className="review-link" to={'/studio/review/' + due[0].slug}>{due.length} due for review →</Link>}
         </div>
-        <Link to="/dashboard" className="inline-flex min-h-9 items-center gap-2 text-sm font-medium text-cyan-200 hover:text-white"><CheckCircle2 size={16} /> {solvedCount} of {problemBank.length} problems solved</Link>
+        <SearchTree />
       </header>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <article className="rounded-xl border border-cyan-500/30 bg-cyan-400/5 p-5 sm:p-6">
-          <p className="flex items-center gap-2 text-sm font-medium text-cyan-200"><BookOpen size={16} /> {lesson ? 'Guided lesson' : 'Continue learning'}</p>
-          <h2 className="mt-2 text-2xl font-semibold tracking-tight text-white">{lesson?.title || nextProblem?.track || 'Practice complete'}</h2>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">{lesson?.description || 'Build on what you’ve learned with another practice problem.'}</p>
-          <Link to={next.path} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-cyan-300 px-4 text-sm font-bold text-slate-950 hover:bg-cyan-200">{next.label} <ArrowRight size={16} /></Link>
+      <div className="today-grid featured">
+        <article className="today-card lesson-card">
+          <div className="card-copy">
+            <p className="card-label"><BookOpen /> {lesson ? 'Guided lesson' : 'Continue learning'}</p>
+            <h2>{lesson?.title || nextProblem?.track || 'Practice complete'}</h2>
+            <p>{lesson?.description || 'Build on what you’ve learned with another practice problem.'}</p>
+            <Link to={next.path} className="card-action">{next.label} <ArrowRight /></Link>
+          </div>
+          <ArrayTiles />
         </article>
 
-        <article className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
-          <p className="text-sm font-medium text-slate-300">Daily challenge</p>
-          <h2 className="mt-2 text-xl font-semibold text-white">{dailyProblem.title}</h2>
-          <p className="mt-2 text-sm text-slate-300">{dailyProblem.track} · {dailyProblem.difficulty}</p>
-          <Link to={`/problems/${dailyProblem.slug}`} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-700 px-4 text-sm font-semibold text-slate-100 hover:bg-slate-800">{solved.has(dailyProblem.slug) ? 'Revisit challenge' : 'Open challenge'} <ArrowRight size={16} /></Link>
+        <article className="today-card challenge-card">
+          <div className="card-copy">
+            <p className="card-label"><CalendarDays /> Daily challenge</p>
+            <h2>{dailyProblem.title}</h2>
+            <p className="challenge-meta">{dailyProblem.track}
+              <span className={'level level-' + dailyProblem.difficulty.toLowerCase()}>{dailyProblem.difficulty}</span>
+            </p>
+            <Link to={`/problems/${dailyProblem.slug}`} className="card-action">
+              {solved.has(dailyProblem.slug) ? 'Revisit challenge' : 'Open challenge'} <ArrowRight />
+            </Link>
+          </div>
         </article>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <article className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-semibold text-white">Explore patterns</h2>
-            <Link to="/roadmap" className="text-sm font-medium text-cyan-200 hover:text-white">Open roadmap</Link>
+      <div className="today-grid practice-links">
+        <article className="today-card patterns">
+          <div className="patterns-heading">
+            <h2>Explore patterns</h2>
+            <Link to="/roadmap" className="card-action">Open roadmap <ArrowRight /></Link>
           </div>
-          <ul className="divide-y divide-slate-800">
-            {roadmapTracks.slice(0, 4).map((track) => (
-              <li key={track.id}>
-                <Link to={track.lesson || `/problems?track=${encodeURIComponent(track.title)}`} className="flex min-h-11 items-center justify-between gap-2 py-2 text-sm text-slate-200 hover:text-white">
-                  <span>{track.title}</span><span className="text-slate-400">{track.problemSlugs.filter((slug) => solved.has(slug)).length}/{track.problemSlugs.length} solved</span>
-                </Link>
-              </li>
-            ))}
+          <ul>
+            {roadmapTracks.slice(0, 4).map((track, index) => {
+              const Icon = patternIcons[index];
+              const completed = track.problemSlugs.filter(slug => solved.has(slug)).length;
+              const total = track.problemSlugs.length;
+              return (
+                <li key={track.id}>
+                  <Link to={track.lesson || `/problems?track=${encodeURIComponent(track.title)}`}>
+                    <Icon />
+                    <span>{track.title}</span>
+                    <span className="pattern-meter" aria-hidden="true"><span style={{ width: `${completed / total * 100}%` }} /></span>
+                    <span className="pattern-count">{completed} / {total}<span className="sr-only"> solved</span></span>
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         </article>
-
-        <div className="space-y-4">
-          <Link to="/visualizers" className="flex min-h-14 items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-5 font-medium text-slate-100 hover:border-cyan-500/50"><Layers size={18} className="text-cyan-300" /> Visualizer lab <ArrowRight size={16} className="ml-auto" /></Link>
-          {activity.length > 0 && <article className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-            <h2 className="font-semibold text-white">Recently solved</h2>
-            <ul className="mt-2 space-y-2">
-              {activity.map(({ slug, title }) => <li key={slug}><Link to={`/problems/${slug}`} className="inline-flex items-center gap-2 text-sm text-slate-300 hover:text-cyan-200"><CheckCircle2 size={15} className="text-emerald-300" /> {title}</Link></li>)}
-            </ul>
-          </article>}
+        <div className="practice-aside">
+          <Link to="/visualizers" className="today-card lab-link">
+            <Layers /> Visualizer lab <LinkedBlocks /><ArrowRight />
+          </Link>
+          <article className="today-card recent">
+            <h2>Recently solved</h2>
+            {activity.length ? (
+              <ul>
+                {activity.map(({ slug, title }) => (
+                  <li key={slug}><Link to={`/problems/${slug}`}><CheckCircle2 />{title}</Link></li>
+                ))}
+              </ul>
+            ) : <p>Your first solve will appear here.</p>}
+          </article>
         </div>
       </div>
     </section>

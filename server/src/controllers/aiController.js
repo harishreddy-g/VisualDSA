@@ -4,6 +4,7 @@ import { chatWithTutor, generateHint, analyzeComplexity } from '../../config/gem
 export const chat = async (req, res) => {
   try {
     const { messages = [], context = '' } = req.body;
+    if (!Array.isArray(messages)) return res.status(400).json({ message: 'Send a question.' });
     const safeMessages = messages
       .filter((message) => ['user', 'assistant'].includes(message?.role) && typeof message.content === 'string')
       .slice(-8)
@@ -13,7 +14,7 @@ export const chat = async (req, res) => {
       return res.status(400).json({ message: 'Send a question to start a conversation.' });
     }
 
-    const result = await chatWithTutor({ messages: safeMessages, context: String(context).slice(0, 1000) });
+    const result = await chatWithTutor({ messages: safeMessages, context: String(context).slice(0, 16000) });
     res.json(result);
   } catch (error) {
     res.status(500).json({ message: error.message });

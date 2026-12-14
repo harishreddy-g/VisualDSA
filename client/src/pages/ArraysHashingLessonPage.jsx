@@ -66,7 +66,7 @@ export default function ArraysHashingLessonPage() {
     event.preventDefault();
     const result = parseTwoSumInput(draft.numbers, draft.target, traceLimit);
     if (result.error) setError(result.error);
-    else load(result.input);
+    else trace.withPlaybackAccess(load)(result.input);
   }
 
   return (

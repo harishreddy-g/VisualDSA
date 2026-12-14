@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useAccess, useVisualizerAction } from '../context/AccessContext';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { generateGraphSteps, graphInfo } from '../utils/visualizers';
 
 const GRAPH_WIDTH = 900;
@@ -17,6 +18,12 @@ function buildGraphLayout(nodeList) {
 }
 
 export default function GraphVisualizer() {
+  const play = useVisualizerAction();
+  const { token } = useAccess();
+  const traversalTimer = useRef(null);
+  useEffect(() => {
+    if (token) return () => clearTimeout(traversalTimer.current);
+  }, [token]);
   const [nodes, setNodes] = useState(['A', 'B', 'C', 'D']);
   const [edges, setEdges] = useState([
     { from: 'A', to: 'B', weight: 1 },
@@ -76,6 +83,7 @@ export default function GraphVisualizer() {
   };
 
   const animateTraversal = (result, label) => {
+    clearTimeout(traversalTimer.current);
     setVisited([]);
     setCurrentNode(null);
     let index = 0;
@@ -89,7 +97,7 @@ export default function GraphVisualizer() {
       setVisited(result.slice(0, index + 1));
       setCurrentNode(result[index]);
       index += 1;
-      window.setTimeout(step, 500);
+      traversalTimer.current = window.setTimeout(step, 500);
     };
 
     step();
@@ -155,10 +163,10 @@ export default function GraphVisualizer() {
         <article className="rounded-lg border border-slate-800 bg-slate-900/80 p-6">
           <div className="mb-4 flex flex-wrap gap-3">
             <input value={nodeInput} onChange={(e) => setNodeInput(e.target.value)} placeholder="Node label" className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-sm text-slate-100" />
-            <button onClick={addNode} className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-semibold text-slate-950">Add Node</button>
+            <button onClick={play(addNode)} className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-semibold text-slate-950">Add Node</button>
             <input value={edgeInput} onChange={(e) => setEdgeInput(e.target.value)} placeholder="A-C" className="rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-sm text-slate-100" />
             <input value={weightInput} onChange={(e) => setWeightInput(e.target.value)} placeholder="Weight" className="w-24 rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-sm text-slate-100" />
-            <button onClick={addEdge} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Add Edge</button>
+            <button onClick={play(addEdge)} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Add Edge</button>
           </div>
           <div className="mb-4 flex gap-2">
             {['Undirected', 'Directed'].map((mode) => (
@@ -166,15 +174,15 @@ export default function GraphVisualizer() {
             ))}
           </div>
           <div className="mb-4 flex gap-3">
-            <button onClick={bfs} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Run BFS</button>
-            <button onClick={dfs} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Run DFS</button>
+            <button onClick={play(bfs)} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Run BFS</button>
+            <button onClick={play(dfs)} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100">Run DFS</button>
           </div>
           <div className="rounded-lg border border-slate-800 bg-slate-950 p-4 text-sm text-slate-200">{graphSummary}</div>
           <div className="mt-4 overflow-hidden rounded-lg border border-slate-800 bg-slate-950/90 p-3">
             <svg viewBox={`0 0 ${GRAPH_WIDTH} ${GRAPH_HEIGHT}`} className="h-[420px] w-full">
               <defs>
                 <marker id="graphArrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
-                  <path d="M0,0 L0,10 L10,5 z" fill="#38bdf8" />
+                  <path d="M0,0 L0,10 L10,5 z" fill="var(--accent-strong)" />
                 </marker>
               </defs>
               {edges.map((edge, index) => {
@@ -190,14 +198,14 @@ export default function GraphVisualizer() {
                 const endY = to.y - Math.sin(angle) * 26;
                 return (
                   <g key={`${edge.from}-${edge.to}-${index}`}>
-                    <line x1={startX} y1={startY} x2={endX} y2={endY} stroke="#38bdf8" strokeWidth="2.5" markerEnd={graphMode === 'Directed' ? 'url(#graphArrow)' : undefined} />
-                    <text x={(startX + endX) / 2} y={(startY + endY) / 2 - 8} textAnchor="middle" fontSize="11" fill="#e0f2fe">{edge.weight}</text>
+                    <line x1={startX} y1={startY} x2={endX} y2={endY} stroke="var(--accent-strong)" strokeWidth="2.5" markerEnd={graphMode === 'Directed' ? 'url(#graphArrow)' : undefined} />
+                    <text x={(startX + endX) / 2} y={(startY + endY) / 2 - 8} textAnchor="middle" fontSize="11" fill="#f0eaff">{edge.weight}</text>
                   </g>
                 );
               })}
               {layout.map((node) => (
                 <g key={node.id}>
-                  <circle cx={node.x} cy={node.y} r="28" fill={visited.includes(node.id) ? '#22c55e' : currentNode === node.id ? '#0ea5e9' : '#111827'} stroke={currentNode === node.id ? '#67e8f9' : '#38bdf8'} strokeWidth="3" className="animate-pulse" />
+                  <circle cx={node.x} cy={node.y} r="28" fill={visited.includes(node.id) ? '#137750' : currentNode === node.id ? '#7940c4' : 'var(--surface)'} stroke={currentNode === node.id ? '#dfbdff' : 'var(--accent-strong)'} strokeWidth="3" className="animate-pulse" />
                   <text x={node.x} y={node.y + 5} textAnchor="middle" fontSize="13" fontWeight="700" fill="white">{node.id}</text>
                 </g>
               ))}
