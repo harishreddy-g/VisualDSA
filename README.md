@@ -4,7 +4,7 @@ VisualDSA is a data structures and algorithms learning platform with guided visu
 
 ## What you can do
 
-- Work through **142 problems** with the backend running, including **10 additional exercises per roadmap track**. The client includes **138 problems for browser-based JavaScript practice**.
+- Work through **142 problems** in the browser or online, including **10 additional exercises per roadmap track**.
 - Follow **12 tracks** covering Arrays & Hashing, Two Pointers, Searching, Sorting, Stack, Sliding Window, Linked List, Queue, Trees, Graphs, Tries, and Dynamic Programming.
 - Step through guided examples such as Two Sum's hash map, Valid Parentheses' stack, and Binary Search's shrinking `low`, `mid`, and `high` range. The Visualizer Lab also includes six sorting algorithms and interactive data structure labs.
 - Filter the catalog by difficulty, track, tag, and solved or bookmarked status. Use the Today page for a daily challenge, Study Plans for a practice sequence, and the Cheatsheet for complexity and pattern references.
@@ -20,21 +20,21 @@ When prompted, choose **Sign in** or **Create account**. New accounts enter the 
 
 1. Open **Problems**, choose an exercise and select a language. Complete the supplied function. The judge provides the entry point. Java, C++ and C# use a `Solution` class. C gets length arguments for arrays and a return-size pointer for array results. Template comments identify any values passed as JSON strings, such as trees with missing nodes.
 2. Use **Run** for examples. **Submit** checks more cases and shows feedback for that exact submission. You can keep editing without changing the copy being reviewed.
-3. On a wrong answer, **Diagnose** explains a public failure and **Break my algorithm** runs additional examples. All standard exercises have a guided counterexample or an independent edge case. The 13 guided exercises also accept small custom inputs and show step-by-step reference solutions. JavaScript can replay variables on bundled problems. Other languages show actual and expected results and any available compiler diagnostics. A public example may pass even when a private check fails.
-4. After compilation, **Simulate cost** compares adjustable growth models. Initial choices use clues such as sorting, lookups or loops. The elapsed check time includes startup and network overhead. CPU time, when available, covers the whole test batch. The cost projections are estimates.
+3. Open **Diagnose** to replay your submitted solution against a public example. **Break my algorithm** generates small inputs from public examples and compares outputs with an independent reference implementation. Try your own input or generate another set. When possible, the tool tries a smaller input and checks that it still fails. These checks can miss bugs. Private tests stay hidden.
+4. Choose **Simulate cost → Run benchmark** after compilation. The browser worker measures device-only JavaScript. Online benchmarks use Piston for all six languages and record time around each call. The results label the runtime’s memory metric (resident memory, peak resident memory or heap usage) and include judge CPU time when available. Memory includes runtime overhead. The daily projection uses the sample mean, traffic and price per core-hour, assuming one busy core per call. Startup, compilation and network time are excluded from the call timer. Small examples, clock resolution, warm-up and sandbox limits affect measurements. The separate growth models let you change the input size and resource assumptions. Neither projection represents an actual bill.
 5. **Ask AI** opens the tutor. Sending a question from a problem includes recent chat, the exercise, language and verdict. Attach code explicitly for each message, or choose the separate Gemini complexity review inside the simulator. The site labels local tips when live AI is unavailable.
 
 ## Practice Studio
 
 Open **Explore → Guided practice tools** or the Dashboard for standalone activities. Sign in for trace playback and prediction mode.
 
-- **Understand** — Use **Predict before playing** in any of the 13 guided lessons. Each question uses the actual next frame for the selected input. Explore ten interactive scenarios under **Real-world lab**, or adjust workload and resource assumptions in **Cost simulator**. Its operation, CPU, memory and price estimates are illustrative.
-- **Diagnose** — Replay a JavaScript draft or try a prepared bug. **Mistake memory** groups misses and schedules review drills after 1, 3, 7 and 14 days of successful due reviews.
-- **Master** — Pass a changed requirement in **Variations**. The **Mastery** table tracks trace completion, a correct prediction, an accepted submission, a counterexample and a delayed check. The final check opens three days after the first four milestones and a passing variation. It uses batches with additional inputs. This is a practice indicator, not a certification.
+- **Understand** — Each of the 142 problems has a walkthrough and **Predict before playing**. The original 13 lessons keep their specialized visualizations. Other exercises show the steps of a reference implementation on small public or custom examples. The real-world lab includes ten interactive scenarios.
+- **Diagnose** — Start with your own draft in JavaScript, Python, Java, C, C++ or C#. To work without a draft, choose **Break my algorithm → Try a prepared bug**. **Mistake memory** schedules reviews after 1, 3, 7 and 14 days of successful review.
+- **Master** — Solve a changed requirement. Finish the trace, predict correctly, pass a submission, find a counterexample and pass a variation to unlock an independent retest after three days. Use the starter signature and sample shown for your language.
 
-Studio records stay in this browser and are separated by signed-in user ID or guest. No AI key is required for Studio.
+Signed-in Studio activity syncs to MongoDB through the authenticated `POST /api/progress/me/studio` endpoint. The browser caches progress per account, migrates existing history and retries pending events after reconnecting or returning to the tab. Guest history stays local. Practice milestones are self-reported learning records. The server judge remains responsible for submission verdicts.
 
-JavaScript replay instruments a separate copy in the existing timed browser runner. It captures up to 160 statement snapshots, 16 variables per snapshot and 240 characters per value. Use block-bodied functions for useful snapshots. Diagnostic rules identify specific issues such as discarded binary search candidates, repeated indices and differing output entries. Other failures may require manual inspection. Reference playback follows relative progress because valid implementations can take different steps. Online submissions and private grading cases are unaffected.
+Replay uses a separate copy of a solution on a single public example. JavaScript runs in the browser worker, Python uses line tracing inside Piston and compiled languages use Tree-sitter to insert probes before statements in the student method. A replay is shown only when the observed outcome agrees with the original check. Values, snapshots and input sizes are capped. Unsupported syntax, complex data types, uninitialized variables or a timeout may prevent a detailed replay. The reference slider follows relative progress because correct algorithms can take different steps. No replay data is collected from private grading runs.
 
 ## Tech stack
 
@@ -147,7 +147,7 @@ For local signup and password-reset testing without SMTP, leave `SMTP_HOST`, `SM
 | Execution | JavaScript runs in the browser on bundled exercises. | Express sends code to Piston for any of the six languages. |
 | Run | Uses sample checks. Guided exercises can also provide custom input. | Runs public cases. |
 | Submit | Requires sign-in. Saves a practice verdict on the current device. | Requires sign-in. Account submissions persist in MongoDB. |
-| Progress | Code drafts, bookmarks, practice solves, and exact lesson positions are stored on the device. | Online submission history, accepted solves, and completed lesson checkpoints follow the signed-in account. |
+| Progress | Code drafts, bookmarks, practice solves, and exact lesson positions are stored on the device. | Online submission history, accepted solves, completed lesson checkpoints, Mistake Memory and mastery follow the signed-in account. |
 
 The Dashboard combines browser and account solves by problem. Lesson checkpoints retry syncing when the learner reconnects or returns to the tab. When the online judge is unavailable, **Submit on this device** is available for JavaScript exercises with browser checks.
 
@@ -204,6 +204,13 @@ Check `GET /api/practice/languages` for installed languages. GCC provides both C
 | `/studio` | Guided debugging activities, variations, review, mastery and labs |
 | `/study-plans`, `/cheatsheet`, `/visualizers` | Practice sequences, reference material, and visual labs |
 | `/auth`, `/dashboard` | Sign-in, account recovery, and progress |
+| `/about`, `/help`, `/contact` | Platform overview, searchable help and guest contact form |
+| `/privacy`, `/terms`, `/accessibility` | Data practices, acceptable use and accessibility guidance |
+| `/admin/support` | Admin inbox for open and resolved contact messages |
+
+The public form sends a topic, reply email and message to `POST /api/contact`. A successful save returns a reference number. Messages stay in MongoDB, including after resolution. Assign someone with an existing admin account to review **Account menu → Support inbox**. The email link opens the admin’s mail client for a manual reply. There are no automatic email notifications. The reply address is visitor-supplied, so verify account ownership before discussing private account details.
+
+The API checks the session and current admin role on `GET /api/admin/contact` and `PATCH /api/admin/contact/:id`. Review the published privacy and terms text against your deployment, service providers and retention practices before launch.
 
 The API exposes the catalog at `GET /api/problems` and problem details at `GET /api/problems/:slug`. Use `POST /api/problems/:slug/run` for samples. Online submissions, history, and progress use `POST /api/problems/:slug/submit`, `GET /api/problems/:slug/submissions`, and `GET /api/progress/me` with a bearer token.
 
@@ -227,9 +234,9 @@ docker compose config --quiet
 docker compose -f docker-compose.yml -f docker-compose.piston.yml config --quiet
 ```
 
-The production frontend build is written to `client/dist`. The regression suite covers lesson traces, catalog contracts, verdict handling, and progress sync.
+The production frontend build is written to `client/dist`. The regression suite covers generated examples, reference traces, prediction choices, variations, delayed checks, language adapters, verdicts and offline sync. Run the optional server tests with a local MongoDB and Piston instance to exercise live compiler replays, timings and account isolation.
 
-The account integration test uses MongoDB and a simulated judge. Set `VISUALDSA_TEST_MONGO_URI` to a development MongoDB instance, then run `node --test server/test/accountProgress.test.js`. The test creates and removes its own temporary database. GitHub Actions runs this integration test and checks that the API starts and serves the catalog.
+The account integration test uses MongoDB and a simulated judge. Set `VISUALDSA_TEST_MONGO_URI` to a development MongoDB instance, then run `node --test server/test/accountProgress.test.js server/test/contact.test.js`. The contact test checks guest submissions, validation, rate limits, admin access and resolution. Each test creates and removes its own temporary database. GitHub Actions runs both tests and checks that the API starts and serves the catalog.
 
 Run the integration tests against the configured local judge with PowerShell.
 

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Home, Code2, ArrowLeft } from 'lucide-react';
+import { Home, Code2 } from 'lucide-react';
 
 export default function NotFoundPage() {
   return (
@@ -33,6 +33,7 @@ export default function NotFoundPage() {
           <Code2 size={16} /> Browse Problems
         </Link>
       </div>
+      <Link to="/contact?topic=bug" className="text-sm text-cyan-300 hover:underline">Report a broken link</Link>
     </motion.section>
   );
 }

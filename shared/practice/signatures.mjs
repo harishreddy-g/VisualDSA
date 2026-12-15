@@ -42,6 +42,22 @@ export function signature(problem, language) {
     if (slug === 'reverse-string') type = 'char[]';
     return { name, type };
   });
+  if (problem.adaptation) {
+    const changes = {
+      'two-sum':['int[]','int','int','bool'], 'binary-search':['int'], 'linear-search':['int[]'],
+      'sort-an-array':['int[]'], 'valid-palindrome':['bool'], 'valid-parentheses':['int'],
+      'minimum-bracket-insertions':['int'], 'merge-two-sorted-lists':['int[]'], 'number-of-islands':['int'],
+      'invert-binary-tree':['int[]'], 'trie-queries':['int[]'], 'stack-commands':['int[]'], 'queue-commands':['int[]'],
+    };
+    const types=changes[slug];
+    if (types) {
+      const output=types[problem.adaptation.index];
+      return typeof output==='string' ? { args, output, name:'adapt' } : null;
+    }
+    if (problem.adaptation.index===0) return {args,output:'int',name:'adapt'};
+    const output=signature({ ...problem, adaptation:null },language).output;
+    return { args:[...args,{name:'candidate',type:output==='void'?'char[]':output}], output:'bool', name:'adapt' };
+  }
   const output = slug === 'count-sort-inversions' ? 'long' : specialResults.has(slug) ? 'json' : typeOf(expected);
   return { args, output: slug === 'reverse-string' ? 'void' : output, name: problem.functionName };
 }

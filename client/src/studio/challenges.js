@@ -1,3 +1,5 @@
+import { reference } from './reference/index.js';
+import { edgeCase } from './edgeCases.js';
 import { walkthroughs, sortingAlgorithms, parseWalkthroughInput } from '../utils/algorithmWalkthroughs.js';
 import { getLocalProblem } from '../data/problemBank.js';
 import { traceBrackets, evaluateBrackets, isValidBracketInput } from '../utils/brackets.js';
@@ -102,7 +104,7 @@ return Math.abs(balance);`, 'An unmatched close needs its own opening. A later o
 export function practiceCases(slug) {
   const problem = getLocalProblem(slug);
   const samples = problem.testCases.slice(0, problem.sampleCount);
-  if (!puzzles[slug]) return samples;
+  if (!puzzles[slug]) return [...samples, edgeCase(problem)].filter(Boolean);
   const [sample, counter] = puzzles[slug];
   const inputs = [counter, sample, ...samples.map(t => t.input)].map(v => JSON.stringify(v));
   return [...new Set(inputs)].map(v => readCase(slug, v)).filter(c => !c.error);
@@ -110,7 +112,15 @@ export function practiceCases(slug) {
 
 export function readCase(slug, raw) {
   if (raw.length > 3000) return { error: 'Use a smaller input for the replay.' };
-  if (!puzzles[slug]) return practiceCases(slug).find(c => JSON.stringify(c.input) === raw) || { error: 'Select a sample input.' };
+  if (!puzzles[slug]) {
+    const problem=getLocalProblem(slug);
+    try {
+      const { input, expected } = reference(problem,JSON.parse(raw));
+      return { input, expected };
+    } catch {
+      return { error: 'Check the JSON and problem constraints. Use a small example like the sample shown.' };
+    }
+  }
   if (walkthroughs[slug]) {
     const { error, input } = parseWalkthroughInput(slug, raw, true);
     return error ? { error } : { input, expected: walkthroughs[slug].evaluate(input) };
@@ -130,13 +140,7 @@ export function readCase(slug, raw) {
 }
 
 export function referenceFrames(slug, input, knownAnswer) {
-  if (!puzzles[slug]) {
-    const expected = knownAnswer === undefined ? readCase(slug, JSON.stringify(input)).expected : knownAnswer;
-    const list = ([label, data]) => ({
-      label, values: (Array.isArray(data) ? data : [data]).map(value => JSON.stringify(value)), indexed: true, markers: [],
-    });
-    return [{ title: 'Sample input and expected result', lists: [...Object.entries(input), ['Expected', expected]].map(list) }];
-  }
+  if (!puzzles[slug]) return reference(getLocalProblem(slug),input,true).frames;
   if (walkthroughs[slug]) return walkthroughs[slug].trace({ ...input, algorithm: sortingAlgorithms[0] });
   const list = (label, values, indices = []) => ({ label, values, indexed: true, markers: indices.map((index, i) => ({ index, color: 'cyan', label: indices.length === 1 ? 'Here' : i ? 'R' : 'L' })) });
   if (slug === 'two-sum') return traceTwoSum(input).map(s => ({

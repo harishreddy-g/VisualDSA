@@ -1,3 +1,4 @@
+import Benchmark,{BenchmarkLink} from './Benchmark';
 import { useState } from 'react';
 import { useVisualizerAction } from '../context/AccessContext';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -202,13 +203,14 @@ const controls = [
 ];
 const defaults = { n: 10000, users: 20, rate: 2, memory: 8, speed: 100, price: 0.05 };
 const fmt = n => n.toLocaleString('en-US', { maximumSignificantDigits: 4 });
-export function CostLab({ initialPair = ['Merge sort', 'Nested loops'], embedded = false }) {
+export function CostLab({ initialPair = ['Merge sort', 'Nested loops'], embedded = false, problem, attempt }) {
   const [settings, setSettings] = useState(defaults);
   const [pair, setPair] = useState(initialPair);
   const results = pair.map(name => estimate(name, settings));
   const ranges = controls.map(([key,label,min,limit,step,unit]) => <Range key={key} label={label} min={min} max={limit} step={step} unit={unit} value={settings[key]} set={v => setSettings({ ...settings, [key]: v })} />);
   const max = Math.max(...results.map(r => r.ops));
   return <article className="panel space-y-5">
+    {problem && attempt ? <Benchmark problem={problem} attempt={attempt} settings={settings}/> : <BenchmarkLink/>}
     <div className="flex flex-wrap items-center justify-between gap-2"><h2>{embedded ? 'Compare growth as input increases' : 'Algorithm cost simulator'}</h2><button onClick={() => { setSettings(defaults); setPair(initialPair); }}>Reset assumptions</button></div>
     <div className="grid gap-6 lg:grid-cols-[1fr_2fr]">
       <div className="space-y-4">{embedded ? <>
@@ -217,7 +219,7 @@ export function CostLab({ initialPair = ['Merge sort', 'Nested loops'], embedded
         <details className="space-y-4"><summary className="cursor-pointer text-cyan-200">Traffic, memory and pricing</summary>{ranges.slice(1)}</details>
       </> : ranges}</div>
       <div className="grid gap-4 sm:grid-cols-2">{results.map((r,i) => <div key={i} className="min-w-0 space-y-4 rounded-xl border border-slate-800 bg-slate-950 p-4">
-        {embedded && <p className="text-sm text-slate-300">{i ? 'Compare with' : 'Model for your code'}</p>}
+        {embedded && <p className="text-sm text-slate-300">{i ? 'Compare with' : 'Estimated growth model'}</p>}
         <select className="field" aria-label={'Algorithm ' + (i+1)} value={pair[i]} onChange={e => setPair(pair.map((p,j) => i === j ? e.target.value : p))}>{Object.keys(algorithms).map(name => <option key={name}>{name}</option>)}</select>
         <h3>{r.order}</h3><p>{fmt(r.ops)} operations</p>
         <div className="h-2 rounded-full bg-slate-800"><div className={'h-full min-w-px rounded-full ' + (i ? 'bg-violet-400' : 'bg-cyan-300')} style={{ width: r.ops / max * 100 + '%' }} /></div>

@@ -57,6 +57,23 @@ export function prediction(slug, frames, index) {
       if (changed < 0) return ask('Does the next step change the level order?', 'No', ['Yes', 'No']);
       return ask('What will occupy level-order slot ' + changed + '?', String(values[changed]), [String(frame.lists[0].values[changed]), 'null', 'Empty tree']);
     }
-    default: return null;
+    default: {
+      const list = next.lists.at(-1);
+      const answer = JSON.stringify(list.values);
+      const options = frames.flatMap(f => f.lists.filter(l => l.label===list.label).map(l => JSON.stringify(l.values)));
+      const display = raw => {
+        const parts=JSON.parse(raw);
+        return list.indexed ? '['+parts.join(', ')+']' : parts[0];
+      };
+      const other = [...new Set(options)].filter(v=>v!==answer).map(display).filter(v=>v!==display(answer)).slice(0,2);
+      if (!other.length) {
+        const value=display(answer);
+        if (list.indexed) other.push(value==='[]'?'[0]':'[]');
+        else if (['false','true'].includes(value)) other.push(String(value==='false'));
+        else if (Number.isFinite(+value)) other.push(String(+value+1),String(+value-1));
+        else other.push(value==='""'?'"a"':'""');
+      }
+      return ask('After “'+next.title+'”, what is '+list.label+'?',display(answer),other);
+    }
   }
 }

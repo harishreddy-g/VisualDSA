@@ -1,3 +1,4 @@
+import { syncStudio } from './studio/progress';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Routes, Route, NavLink, Navigate, Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -6,6 +7,7 @@ import {
   ChevronDown,
   Code2,
   Home,
+  Inbox,
   Layers,
   LogOut,
   Map,
@@ -36,12 +38,16 @@ import { syncAccountProgress } from './utils/learningProgress';
 import StudyPlansPage from './pages/StudyPlansPage';
 import TreeVisualizer from './pages/TreeVisualizer';
 import VisualizerLabPage from './pages/VisualizerLabPage';
+import SiteFooter from './components/SiteFooter';
+import { sitePages } from './data/sitePages';
 import AiAssistant from './components/AiAssistant';
 
 const ArraysHashingLessonPage = lazy(() => import('./pages/ArraysHashingLessonPage'));
 const TwoPointersLessonPage = lazy(() => import('./pages/TwoPointersLessonPage'));
 const AlgorithmLessonPage = lazy(() => import('./pages/AlgorithmLessonPage'));
 const ProblemDetailPage = lazy(() => import('./pages/ProblemDetailPage'));
+const InfoPage = lazy(() => import('./pages/InfoPage'));
+const SupportInbox = lazy(() => import('./pages/SupportInbox'));
 const Studio = lazy(() => import('./studio/Studio'));
 
 const primaryNav = [
@@ -50,19 +56,20 @@ const primaryNav = [
   { to: '/problems', label: 'Problems', icon: Code2 },
 ];
 
-const visualizerLinks = [
+const exploreLinks = [
   { to: '/study-plans', label: 'Study plans' },
   { to: '/cheatsheet', label: 'Cheatsheet' },
   { to: '/visualizers', label: 'Visualizer Lab' },
   { to: '/studio', label: 'Guided practice tools' },
   { to: '/studio/lab', label: 'Real-world DSA Lab' },
+  ...sitePages.filter(({ to }) => ['/help', '/contact', '/about'].includes(to)),
 ];
 
-function VisualizerDropdown() {
+function ExploreDropdown() {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const location = useLocation();
-  const isActive = visualizerLinks.some(item => location.pathname.startsWith(item.to));
+  const isActive = exploreLinks.some(item => location.pathname.startsWith(item.to));
 
   useEffect(() => {
     const close = (event) => {
@@ -73,8 +80,14 @@ function VisualizerDropdown() {
   }, []);
 
   return (
-    <div className="relative" ref={ref}>
+    <div className="relative" ref={ref} onKeyDown={event => {
+      if (event.key === 'Escape' && open) {
+        setOpen(false);
+        ref.current.querySelector('button').focus();
+      }
+    }}>
       <button
+        aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
         className={`flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm transition ${
           isActive ? 'bg-cyan-400/10 text-cyan-200' : 'text-slate-300 hover:bg-slate-900 hover:text-white'
@@ -92,7 +105,7 @@ function VisualizerDropdown() {
             transition={{ duration: 0.14 }}
             className="absolute left-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-lg border border-slate-800 bg-slate-950 shadow-2xl shadow-black/40"
           >
-            {visualizerLinks.map(({ to, label }) => (
+            {exploreLinks.map(({ to, label }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -145,8 +158,15 @@ function UserMenu() {
   }
 
   return (
-    <div className="relative" ref={ref}>
+    <div className="relative" ref={ref} onKeyDown={event => {
+      if (event.key === 'Escape' && open) {
+        setOpen(false);
+        ref.current.querySelector('button').focus();
+      }
+    }}>
       <button
+        aria-label="Account menu"
+        aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
         className="flex h-9 items-center gap-2 rounded-lg border border-slate-800 bg-slate-900 px-2.5 text-sm text-slate-100 transition hover:border-slate-700"
       >
@@ -171,6 +191,7 @@ function UserMenu() {
             </div>
             {[
               { to: '/dashboard', label: 'Dashboard', icon: BarChart3 },
+              ...(user.role === 'admin' ? [{ to: '/admin/support', label: 'Support inbox', icon: Inbox }] : []),
               { to: '/roadmap', label: 'Roadmap', icon: Map },
             ].map(({ to, label, icon: Icon }) => (
               <NavLink
@@ -219,7 +240,7 @@ function AppShell() {
       if (syncing || localStorage.getItem('token') !== token) return;
       syncing = true;
       try {
-        await syncAccountProgress();
+        await Promise.all([syncAccountProgress(),syncStudio()]);
       } catch {
         // The browser copy is still available. Retry when the learner returns.
       } finally {
@@ -239,10 +260,15 @@ function AppShell() {
 
   useEffect(() => {
     setMenuOpen(false);
+  }, [location.key]);
+
+  useEffect(() => {
+    if (!location.hash && location.key !== 'default') window.scrollTo({ top: 0, behavior: 'instant' });
   }, [location.pathname]);
 
   return (
       <div className="min-h-screen bg-slate-950 text-slate-100">
+        <a className="skip-link" href="#main-content">Skip to content</a>
         <header className="site-header sticky top-0 z-30 border-b border-slate-800 bg-slate-950/95 backdrop-blur">
           <nav className="mx-auto flex max-w-[1600px] items-center justify-between px-4 py-3 lg:px-6">
             <Link to="/" className="brand flex items-center font-black text-white">
@@ -265,7 +291,7 @@ function AppShell() {
                   {label}
                 </NavLink>
               ))}
-              <VisualizerDropdown />
+              <ExploreDropdown />
             </div>
 
             <div className="account-nav flex items-center gap-2">
@@ -280,7 +306,7 @@ function AppShell() {
               <button
                 onClick={() => setMenuOpen((value) => !value)}
                 className="rounded-lg border border-slate-800 bg-slate-900 p-2 text-slate-300 transition hover:text-white lg:hidden"
-                aria-label="Toggle menu"
+                aria-label="Toggle menu" aria-expanded={menuOpen}
               >
                 {menuOpen ? <X size={16} /> : <Menu size={16} />}
               </button>
@@ -313,7 +339,7 @@ function AppShell() {
                   ))}
                   <div className="my-2 border-t border-slate-800 pt-2">
                     <p className="mb-2 px-4 text-xs font-semibold uppercase tracking-wider text-slate-500">Explore</p>
-                    {visualizerLinks.map(({ to, label }) => (
+                    {exploreLinks.map(({ to, label }) => (
                       <NavLink
                         key={to}
                         to={to}
@@ -334,7 +360,7 @@ function AppShell() {
           </AnimatePresence>
         </header>
 
-        <main className={isWorkspace ? 'mx-auto max-w-[1600px] px-4 py-4 lg:px-6' : 'mx-auto max-w-7xl px-4 py-6 lg:px-8'}>
+        <main id="main-content" tabIndex={-1} className={isWorkspace ? 'mx-auto max-w-[1600px] px-4 py-4 lg:px-6' : 'mx-auto max-w-7xl px-4 py-6 lg:px-8'}>
           {storageWarning && <p role="alert" className="p-3 text-amber-200">Could not save studio history. Check your browser storage.</p>}
           <AnimatePresence mode="wait">
             <Routes location={location} key={location.pathname}>
@@ -384,11 +410,25 @@ function AppShell() {
               <Route path="/leaderboard" element={<Navigate to="/dashboard" replace />} />
               <Route path="/admin" element={<Navigate to="/dashboard" replace />} />
               <Route path="/auth" element={<PageFrame><AuthPage /></PageFrame>} />
+              {sitePages.map(({ to, label }) => (
+                <Route key={to} path={to} element={<PageFrame>
+                  <Suspense fallback={<p role="status">Loading page...</p>}>
+                    <InfoPage path={to} title={label} />
+                  </Suspense>
+                </PageFrame>} />
+              ))}
+              {sitePages.filter(page => page.alias).map(({ to, alias }) => (
+                <Route key={alias} path={alias} element={<Navigate to={to + location.search} replace />} />
+              ))}
+              <Route path="/admin/support" element={<PageFrame>
+                <Suspense fallback={<p role="status">Loading inbox...</p>}><SupportInbox /></Suspense>
+              </PageFrame>} />
               <Route path="*" element={<PageFrame><NotFoundPage /></PageFrame>} />
             </Routes>
           </AnimatePresence>
         </main>
         {!isWorkspace && <AiAssistant key={location.pathname} />}
+        {!isWorkspace && <SiteFooter />}
       </div>
   );
 }

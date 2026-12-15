@@ -23,6 +23,7 @@ function perMinute(perClient, globalLimit) {
   };
 }
 
+export const limitContact = perMinute(5, 60);
 export const limitRuns = perMinute(45, 240);
 const limitAi = perMinute(10, 60);
 export const tutorAccess = [protect, limitAi];

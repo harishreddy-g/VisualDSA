@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import { ArrowRight, Check, Circle, Brain, Bug, Route, Timer, Boxes, Repeat2, ScanSearch, GraduationCap } from 'lucide-react';
-import { loadStudio, progressRows, recordEvent, recurringMistakes, reviewQueue, skills, stages } from './progress';
-import { DebugPractice, ChangePractice } from './Practice';
+import { ArrowRight, Check, Circle, Brain, ScanSearch, GraduationCap } from 'lucide-react';
+import { loadStudio, progressRows, recordEvent, recurringMistakes, reviewQueue, skills, stages, studioStatus } from './progress';
+import { DebugPractice, ChangePractice, GuidedExample } from './Practice';
 import { puzzles, practiceCases } from './challenges';
 import { RealLab, CostLab } from './Labs';
-import { getLocalProblem, problemBank } from '../data/problemBank';
+import { getLocalProblem } from '../data/problemBank';
 
 const pages = [
-  ['overview', 'Overview', Boxes], ['lab', 'Real-world lab', Route], ['cost', 'Cost simulator', Timer],
-  ['diagnose', 'Diagnosis', ScanSearch], ['break', 'Break my algorithm', Bug],
-  ['review', 'Mistake memory', Repeat2], ['change', 'Variations', Brain], ['master', 'Mastery', GraduationCap],
+  ['overview', 'Overview'], ['learn','Walkthrough'], ['diagnose', 'Diagnosis'],
+  ['break', 'Break my algorithm'], ['change', 'Variations'], ['review', 'Mistake memory'],
+  ['master', 'Mastery'], ['lab', 'Real-world lab'], ['cost', 'Cost simulator'],
 ];
 
 function Overview({ row, queue, rows }) {
@@ -19,8 +19,8 @@ function Overview({ row, queue, rows }) {
   const cards = [
     ['Understand', Brain, 'Pause a walkthrough, predict what changes and test your intuition in a working simulation.', [
       ['Predict before playing', row.path], ['Explore 10 real-world simulations', '/studio/lab'], ['Compare algorithm costs', '/studio/cost']]],
-    ['Diagnose', ScanSearch, 'Trace a JavaScript draft or find an input that exposes a faulty implementation.', [
-      ['Visual mistake diagnosis', '/studio/diagnose/' + row.slug], ['Break my algorithm', '/studio/break/' + row.slug], ['Personal mistake memory', '/studio/review']]],
+    ['Diagnose', ScanSearch, 'Trace your code or find an input that exposes a faulty implementation.', [
+      ['Visual mistake diagnosis', '/studio/diagnose/' + row.slug], ['Break my algorithm', '/studio/break/' + row.slug], ['Personal mistake memory', '/studio/review/'+row.slug]]],
     ['Master', GraduationCap, 'Solve a variation, then come back after three days for an independent coding check.', [
       ['Change the problem', '/studio/change/' + row.slug], ['Review your five milestones', '/studio/master'], ['Practice ' + row.problemTitle, '/problems/' + row.slug]]],
   ];
@@ -42,22 +42,29 @@ function Overview({ row, queue, rows }) {
 }
 
 function Mastery({ rows }) {
+  const [query,setQuery]=useState('');
+  const [limit,setLimit]=useState(15);
+  const filtered=rows.filter(r=>r.problemTitle.toLowerCase().includes(query.trim().toLowerCase()));
+
   return <article className="panel space-y-5">
     <h2>Prove that you understand</h2>
-    <p className="muted">Finish a trace, predict a step correctly, submit a passing solution and break a faulty implementation. Pass a variation to start the three-day wait for the final batch challenge. Milestones can be earned in any order before that check.</p>
+    <p className="muted">Choose the next step beside any problem. Complete the four milestones and a variation to unlock a fresh check three days later.</p>
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
       {stages.map((stage,i) => <div key={stage} className="rounded-lg bg-slate-950 p-3"><p className="muted">{stage}</p><strong className="text-2xl">{rows.filter(r => r.flags[i]).length}</strong> <span className="muted">/ {rows.length}</span></div>)}
     </div>
+    <input type="search" aria-label="Search mastery" className="field" placeholder="Find a problem" value={query} onChange={e=>{setQuery(e.target.value);setLimit(15);}}/>
     <div className="overflow-x-auto">
       <table className="w-full whitespace-nowrap text-left text-sm">
         <thead className="text-slate-400"><tr>{['Problem', ...stages, 'Next step'].map(t => <th key={t} className="p-3">{t}</th>)}</tr></thead>
-        <tbody>{rows.map(r => <tr className="border-t border-slate-800" key={r.slug}>
+        <tbody>{filtered.slice(0,limit).map(r => <tr className="border-t border-slate-800" key={r.slug}>
           <th className="py-3 pr-3"><Link to={r.path}>{r.problemTitle}</Link></th>
           {r.flags.map((flag,i) => <td key={i} className="p-3">{flag ? <Check className="text-emerald-300" size={18} aria-label="Complete" /> : <Circle className="text-slate-600" size={14} aria-label="Incomplete" />}</td>)}
           <td><Link className="link" to={r.nextPath}>{r.record.mastered ? 'Revisit' : r.ready ? 'Take check' : r.record.unlockAt ? 'Check on ' + new Date(r.record.unlockAt).toLocaleDateString() : ['Trace', 'Predict', 'Solve', 'Debug', 'Adapt'][r.flags.indexOf(false)]} →</Link></td>
         </tr>)}</tbody>
       </table>
     </div>
+    {!filtered.length && <p>No matching problems.</p>}
+    {filtered.length>limit && <button onClick={()=>setLimit(limit+15)}>Show more problems</button>}
   </article>;
 }
 
@@ -89,13 +96,13 @@ function ReviewDrill({ row }) {
   return <article className="panel space-y-4">
     <h2>{row.problemTitle} · {skills[slug] || row.pattern}</h2>
     {test ? <>
-      <p className="muted">{getLocalProblem(slug).description}</p>
+      <p className="muted">{getLocalProblem(slug).description.replaceAll('`','')}</p>
       <p>Predict the output · {index+1} / {cases.length}</p>
       <pre className="whitespace-pre-wrap break-all rounded-lg bg-slate-950 p-4 text-cyan-100">{JSON.stringify(test.input)}</pre>
       <form className="flex flex-wrap gap-2" onSubmit={check}><input required className="field !w-60" aria-label="Predicted output" value={answer} onChange={e => setAnswer(e.target.value)} placeholder="Output in JSON" /><button className="primary">Check prediction</button></form>
       <p role="status">{feedback}</p>
     </> : <p className="text-emerald-300" role="status">Review complete. {record.due && 'Next scheduled review on ' + new Date(record.due).toLocaleDateString() + '.'}</p>}
-    <Link to={row.path} className="link">{puzzles[slug] ? 'Revisit the visualization' : 'Trace your code'} →</Link>
+    <Link to={row.path} className="link">Revisit the visualization →</Link>
   </article>;
 }
 
@@ -133,10 +140,7 @@ export default function Studio() {
   const data = loadStudio();
   const queue = reviewQueue(data).filter(q => getLocalProblem(q.slug));
   const selected = slug || (mode === 'review' && queue[0]?.slug) || 'binary-search';
-  const supportsCatalog = mode === 'review' || mode === 'diagnose';
-  const choices = supportsCatalog ? [...rows, ...problemBank.filter(p => !puzzles[p.slug]).map(p => ({
-    slug: p.slug, problemTitle: p.title, pattern: p.pattern || p.track, record: data[p.slug] || {}, path: '/studio/diagnose/' + p.slug,
-  }))] : rows;
+  const choices = rows;
   const row = choices.find(r => r.slug === selected);
   useEffect(() => {
     const update = () => refresh(n => n + 1);
@@ -153,19 +157,29 @@ export default function Studio() {
   },[]);
   if (!row || !pages.some(([name]) => name === mode)) return <Navigate replace to="/studio" />;
   if (mode === 'review' && !slug) return <Navigate replace to={'/studio/review/' + selected} />;
-  const path = name => '/studio/' + name + (['lab','cost','master'].includes(name) ? '' :
-    '/' + (puzzles[row.slug] || ['review','diagnose'].includes(name) ? row.slug : 'binary-search'));
+  if (mode==='learn' && puzzles[row.slug]) return <Navigate replace to={row.path} />;
+  const path = name => name==='learn' ? row.path : '/studio/' + name + '/' + row.slug;
   return <section className="studio space-y-5 pb-14">
     <header className="flex flex-wrap items-end justify-between gap-4">
-      <div><p className="eyebrow">Understand · Diagnose · Master</p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight">Practice studio</h1></div>
-      {!['lab','cost','master'].includes(mode) && <label className="min-w-0 max-w-full text-sm text-slate-300">{supportsCatalog ? 'Practice problem' : 'Guided problem'}
-        <select className="field mt-1 sm:!max-w-xs" value={selected} onChange={e => navigate('/studio/' + mode + '/' + e.target.value)}>{choices.map(r => <option value={r.slug} key={r.slug}>{r.problemTitle}</option>)}</select>
-      </label>}
+      <div>
+        {mode==='overview' ? <p className="eyebrow">Understand · Diagnose · Master</p> :
+          <Link className="text-sm text-cyan-200" to={path('overview')}>← All practice tools</Link>}
+        <h1 className="mt-1 text-3xl font-bold tracking-tight">Practice studio</h1>
+      </div>
+      <div className="flex min-w-0 max-w-full flex-wrap items-end gap-3">
+        {mode!=='overview'&&<label className="w-full text-sm text-slate-300 sm:w-52">Practice tool
+          <select className="field mt-1" value={mode} onChange={e=>navigate(path(e.target.value))}>
+            {pages.map(([name,title])=><option key={name} value={name}>{title}</option>)}
+          </select>
+        </label>}
+        {!['lab','cost','master'].includes(mode) && <label className="w-full min-w-0 text-sm text-slate-300 sm:w-80">Practice problem
+          <select className="field mt-1" value={selected} onChange={e=>navigate('/studio/'+mode+'/'+e.target.value)}>
+            {choices.map(r=><option value={r.slug} key={r.slug}>{r.problemTitle}</option>)}
+          </select>
+        </label>}
+      </div>
     </header>
-    <nav aria-label="Practice tools" className="flex flex-wrap gap-1 rounded-xl border border-slate-800 bg-slate-900/60 p-1.5">
-      {pages.map(([name,title,Icon]) => <Link key={name} to={path(name)} aria-current={mode === name ? 'page' : undefined} className="flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm text-slate-300 hover:bg-slate-800 aria-[current]:bg-cyan-300/10 aria-[current]:text-cyan-200"><Icon size={15} />{title}</Link>)}
-    </nav>
+    {mode === 'learn' && <GuidedExample key={selected} row={row} />}
     {mode === 'overview' && <Overview row={row} queue={queue} rows={rows} />}
     {mode === 'master' && <Mastery rows={rows} />}
     {mode === 'review' && <Memory queue={queue} row={row} />}
@@ -173,6 +187,6 @@ export default function Studio() {
     {['break', 'diagnose'].includes(mode) && <DebugPractice key={mode+selected} row={row} puzzle={mode === 'break'} />}
     {mode === 'cost' && <CostLab />}
     {mode === 'lab' && <RealLab />}
-    <p className="muted">Studio history is saved in this browser for the current learner. Lesson completion and accepted submissions also use your existing progress.</p>
+    <p className="muted">{studioStatus()}</p>
   </section>;
 }

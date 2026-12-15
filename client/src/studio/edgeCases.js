@@ -59,7 +59,7 @@ const examples = {
   'wait-for-warmer-day': [[[17,17,19,16]], [2,1,0,0], 'An equal temperature is not warmer.'],
   'circular-next-greater': [[[8,1,1]], [null,8,8], 'Both ones must look across the end.'],
   'simplify-directory-path': [['/../x//./y/..'], '/x', 'Stay at root when moving above it.'],
-  'evaluate-postfix-expression': [[['9','2','-','3','*']], 21, 'The first value popped is the right operand.'],
+  'evaluate-postfix-expression': [[[9,2,'-',3,'*']], 21, 'The first value popped is the right operand.'],
   'cancel-adjacent-pairs': [['kabbac'], 'kc', 'Removing bb makes the two a characters adjacent.'],
   'expand-repeated-text': [['2[x2[y]]'], 'xyyxyy', 'Expand the inner expression first.'],
   'largest-histogram-rectangle': [[[3,3,3,1]], 9, 'Equal-height bars may form one wide rectangle.'],

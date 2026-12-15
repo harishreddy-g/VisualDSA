@@ -46,10 +46,10 @@ jobs:
       - name: Test lessons and grading
         run: npm test
 
-      - name: Test signed-in practice and account progress
+      - name: Test signed-in practice, account progress and support inbox
         env:
           VISUALDSA_TEST_MONGO_URI: mongodb://127.0.0.1:27017
-        run: node --test server/test/accountProgress.test.js
+        run: node --test server/test/accountProgress.test.js server/test/contact.test.js
 
       - name: Start backend and verify health
         env:

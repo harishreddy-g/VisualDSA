@@ -28,7 +28,7 @@ import { recordEvent } from '../studio/progress';
 import TwoSumInputs from '../components/TwoSumInputs';
 import { useToast } from '../context/ToastContext';
 import { useAccess } from '../context/AccessContext';
-import { algorithmLessons, arraysLesson, getProblemLesson, stackLesson, supplementalLessons, twoPointersLesson } from '../data/guidedLessons';
+import { arraysLesson, getProblemLesson, stackLesson, twoPointersLesson } from '../data/guidedLessons';
 import { getLocalProblem, getStoredSlugs, mergeProblemData, setStoredSlugs } from '../data/problemBank';
 import { createLocalAnalysis, runJavaScriptLocally } from '../utils/localJudge';
 import { getLearnerSolvedSlugs, mergeSubmissionHistory, readSubmissions, saveOnlineSolve, saveSubmission } from '../utils/learningProgress';
@@ -177,7 +177,7 @@ export default function ProblemDetailPage() {
   const lesson = getProblemLesson(slug);
   const isTwoSum = slug === arraysLesson.problemSlug;
   const isBinary = slug === 'binary-search';
-  const usesStructuredInput = !isBinary && (algorithmLessons.includes(lesson) || supplementalLessons.includes(lesson));
+  const usesStructuredInput = !isBinary && !isTwoSum && !stringTest && Boolean(getLocalProblem(slug));
   const useBrowserRunner = currentLanguage === 'JavaScript' && localTests.length > 0;
   const canUseCustom = Boolean(isTwoSum || isBinary || stringTest || usesStructuredInput);
   const canChooseSubmissionMode = useBrowserRunner && Boolean(token) && onlineLanguages.includes(currentLanguage);
@@ -268,6 +268,10 @@ export default function ProblemDetailPage() {
         else if (isBinary) {
           const parsed = parseSearchInput(customNumbers.numbers, customNumbers.target, 10_000);
           checked = parsed.error ? parsed : { testCase: { input: parsed.input, expected: binarySearch(parsed.input.nums, parsed.input.target) } };
+        } else if (usesStructuredInput && !lesson) {
+          const { readCase } = await import('../studio/challenges');
+          const test = readCase(slug, customJson);
+          checked = test.error ? test : { testCase: test };
         } else if (usesStructuredInput) {
           const { buildWalkthroughCase } = await import('../utils/algorithmWalkthroughs');
           checked = buildWalkthroughCase(slug, customJson);
@@ -458,6 +462,7 @@ export default function ProblemDetailPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {!lesson && getLocalProblem(slug) && <Link className="text-sm text-cyan-200" to={'/studio/learn/'+slug}>Step through an example →</Link>}
           {lesson && <Link to={lesson.path} className="min-h-9 rounded-lg border border-slate-700 px-3 py-2 text-sm font-semibold text-cyan-200 hover:bg-slate-900">{lesson.label}</Link>}
           <div className="hidden sm:block"><InterviewTimer onExpire={onTimerExpire} /></div>
           <button onClick={() => { setMobilePane('problem'); setActiveTab('hints'); }} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 text-sm font-semibold text-cyan-200">

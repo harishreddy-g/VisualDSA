@@ -12,19 +12,20 @@ export function useLessonTrace(lessonId, input, steps, savedIndex, interval = 80
   const [playing, setPlaying] = useState(false);
   const [predicting, setPredicting] = useState(false);
   const [answer, setAnswer] = useState(null);
-  const slug = lessons.find(lesson => lesson.id === lessonId)?.problemSlug;
+  const catalog=lessonId.startsWith('catalog:');
+  const slug = catalog ? lessonId.slice(8) : lessons.find(lesson => lesson.id === lessonId)?.problemSlug;
   const question = predicting && !answer && prediction(slug, steps, stepIndex);
   const finished = stepIndex === lastIndex;
 
   useEffect(() => {
-    saveLessonProgress(lessonId, { input, step: stepIndex, started: true });
+    if (!catalog) saveLessonProgress(lessonId, { input, step: stepIndex, started: true });
   }, [lessonId, input, stepIndex]);
 
   useEffect(() => {
     if (!finished || !token) return;
-    saveLessonProgress(lessonId, { traced: true });
+    if (!catalog) saveLessonProgress(lessonId, { traced: true });
     if (slug) recordEvent(slug, 'trace', true);
-    syncLessonCompletion(lessonId).catch(() => {});
+    if (!catalog) syncLessonCompletion(lessonId).catch(() => {});
   }, [lessonId, finished, slug, token]);
 
   useEffect(() => {
@@ -51,7 +52,7 @@ export function useLessonTrace(lessonId, input, steps, savedIndex, interval = 80
 
   function guess(value) {
     const passed = question.answer === value;
-    recordEvent(slug, 'predict', passed, question.prompt + ' · ' + value + ' → ' + question.answer);
+    recordEvent(slug, 'predict', passed, 'Predict the next step');
     setAnswer({ ...question, value, passed, before: steps[stepIndex] });
     setStepIndex(stepIndex + 1);
   }

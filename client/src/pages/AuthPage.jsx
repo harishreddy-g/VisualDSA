@@ -15,7 +15,7 @@ export default function AuthPage({ reason, onAuthenticated }) {
   const resetToken = embedded ? '' : searchParams.get('token') || '';
   const request = useRef(null);
   useEffect(() => () => request.current?.abort(), []);
-  const [mode, setMode] = useState(resetToken ? 'reset' : 'login');
+  const [mode, setMode] = useState(resetToken ? 'reset' : !embedded && searchParams.get('mode') === 'forgot' ? 'forgot' : 'login');
   const [verificationEmail, setVerificationEmail] = useState('');
   const [verificationCode, setVerificationCode] = useState('');
   const [form, setForm] = useState({ name: '', email: '', password: '' });
@@ -155,6 +155,10 @@ export default function AuthPage({ reason, onAuthenticated }) {
             </div>}
             {message.text && <motion.p role={message.error ? "alert" : "status"} initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className={`rounded-lg px-4 py-3 text-sm ${message.error ? 'border border-rose-500/30 bg-rose-500/5 text-rose-300' : 'border border-emerald-500/30 bg-emerald-500/5 text-emerald-300'}`}>{message.text}</motion.p>}
             <button type="submit" disabled={loading} className="w-full rounded-lg bg-cyan-400 py-3.5 font-semibold text-slate-950 transition hover:brightness-110 disabled:opacity-60">{loading ? <span className="flex items-center justify-center gap-2"><Loader2 size={16} className="animate-spin" /> Please wait...</span> : mode === 'login' ? 'Sign In' : mode === 'signup' ? 'Create Account' : mode === 'verify' ? 'Verify Email' : mode === 'forgot' ? 'Email Reset Link' : 'Reset Password'}</button>
+            {mode === 'signup' && <p className="text-center text-xs leading-5 text-slate-400">
+              Read our <Link to="/terms" target="_blank" rel="noopener" className="text-cyan-300 underline">Terms of use</Link> and{' '}
+              <Link to="/privacy" target="_blank" rel="noopener" className="text-cyan-300 underline">Privacy policy</Link>.
+            </p>}
           </form>
           <div className="border-t border-slate-800 px-7 py-4 text-center text-xs text-slate-500">
             {mode === 'login' && <><span>New here? </span><button disabled={loading} onClick={() => { setMessage({ text: '', error: false }); setMode('signup'); }} className="text-cyan-400 hover:underline">Create an account</button><button disabled={loading} onClick={() => { setMessage({ text: '', error: false }); setMode('forgot'); }} className="ml-3 text-cyan-400 hover:underline">Forgot password?</button></>}

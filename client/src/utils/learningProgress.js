@@ -56,6 +56,17 @@ function readAccountProgress() {
   return key ? readSaved(key, {}) : {};
 }
 
+// Studio events follow one account across devices. Only the guest view
+// should inherit device-wide solves from the original practice workspace.
+export function studioMilestones() {
+  if (!accountCacheKey()) return { solved: new Set(getLearnerSolvedSlugs()), traced: hasTracedLesson };
+  const account = readAccountProgress();
+  return {
+    solved: new Set(Object.keys(account.accepted || {})),
+    traced: id => !!account[lessonProgressFields[id]],
+  };
+}
+
 export function getLearnerSolvedSlugs() {
   const browserSolves = readSaved('solvedProblems', []);
   return [...new Set([...(Array.isArray(browserSolves) ? browserSolves : []), ...Object.keys(readAccountProgress().accepted || {})])];

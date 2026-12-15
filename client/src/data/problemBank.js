@@ -1,3 +1,4 @@
+import { additionalExercises } from '../../../shared/additionalExercises.mjs';
 import { bestTimeToBuyAndSellStock, containsDuplicate, validAnagram } from '../../../shared/foundationExercises.mjs';
 import { validParentheses } from '../../../shared/validParentheses.mjs';
 import { stackExercises } from '../../../shared/stackExercises.mjs';
@@ -194,6 +195,11 @@ export const problemBank = [
   algorithmProblems.get('linear-search'),
   algorithmProblems.get('queue-commands'),
   algorithmProblems.get('trie-queries'),
+  ...additionalExercises.map((problem, index) => ({
+    ...problem, sampleCount: problem.examples.length, order: 20 + index,
+    track: ['Dynamic Programming', 'Arrays & Hashing', 'Two Pointers', 'Tries'][index],
+    hints: [['Keep the previous two terms.'], ['Equal values cancel under XOR.'], ['Swap the outermost pair first.'], ['Shorten the prefix until every word starts with it.']][index],
+  })),
   ...expandedPractice.map((problem) => ({ ...problem, testCases: problem.publicCases, sampleCount: problem.publicCases.length })),
 ];
 
@@ -204,7 +210,7 @@ export const roadmapTracks = [
     description: 'Learn counting, lookup tables, and constant-time membership checks.',
     tags: ['Array', 'Hash Table', 'String'],
     lesson: arraysLesson.path,
-    problemSlugs: [arraysLesson.problemSlug, 'contains-duplicate', 'valid-anagram'],
+    problemSlugs: [arraysLesson.problemSlug, 'contains-duplicate', 'single-number', 'single-number', 'single-number', 'single-number', 'valid-anagram'],
   },
   {
     id: twoPointersLesson.id,
@@ -212,7 +218,7 @@ export const roadmapTracks = [
     description: 'Use opposite-end or same-direction pointers to avoid nested loops.',
     tags: ['Two Pointers', 'String'],
     lesson: twoPointersLesson.path,
-    problemSlugs: [twoPointersLesson.problemSlug],
+    problemSlugs: [twoPointersLesson.problemSlug, 'reverse-string'],
   },
   {
     id: 'binary-search',
@@ -283,14 +289,14 @@ export const roadmapTracks = [
     description: 'Share letter prefixes and distinguish a prefix from a full word.',
     tags: ['Trie', 'String'],
     lesson: getProblemLesson('trie-queries').path,
-    problemSlugs: ['trie-queries'],
+    problemSlugs: ['trie-queries', 'longest-common-prefix'],
   },
   {
     id: 'dynamic-programming',
     title: 'Dynamic Programming',
     description: 'Reuse overlapping subproblems instead of recomputing them.',
     tags: ['Dynamic Programming', 'Math'],
-    problemSlugs: ['climbing-stairs', 'maximum-subarray'],
+    problemSlugs: ['climbing-stairs', 'fibonacci-number', 'maximum-subarray'],
   },
 ].map((track) => ({
   ...track,

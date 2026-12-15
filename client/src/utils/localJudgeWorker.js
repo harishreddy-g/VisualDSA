@@ -1,4 +1,4 @@
-self.onmessage = ({ data: { code, functionName, testCases, compare, trace } }) => {
+self.onmessage = ({ data: { code, functionName, testCases, compare, trace, measure } }) => {
   let makeSolution;
   try {
     makeSolution = new Function(...(trace ? ['__studioCapture'] : []), `"use strict";\n${code}\n;return ${functionName};`);
@@ -26,15 +26,28 @@ self.onmessage = ({ data: { code, functionName, testCases, compare, trace } }) =
       frames.push({ line, values });
     }
     try {
-      const returned = (trace ? makeSolution(capture) : makeSolution())(...args);
-      const actual = returned;
+      const solve = trace ? makeSolution(capture) : makeSolution();
+      const start=measure ? performance.now() : 0;
+      const returned = solve(...args);
+      let durationMs=measure ? performance.now()-start : 0;
+      let runs=1;
+      if (measure && durationMs<2) {
+        // Batch small calls to overcome browser clock granularity. Copy
+        // arguments before timing to support in-place solutions.
+        const samples=Array.from({length:128},()=>Object.values(copy(input)));
+        const before=performance.now();
+        for (const sample of samples) solve(...sample);
+        durationMs+=performance.now()-before;
+        runs+=samples.length;
+      }
+      const actual = functionName === 'reverseString' && returned === undefined ? args[0] : returned;
       const result = stringify(actual);
       const expectedResult = stringify(expected);
       const passed = compare === 'unordered-pair' && Array.isArray(actual) && actual.length === 2
         ? (actual[0] === expected[0] && actual[1] === expected[1]) || (actual[0] === expected[1] && actual[1] === expected[0])
         : result === expectedResult;
       const display = result === undefined ? undefined : result.length > 5000 ? 'Output is too large to display.' : parse(result);
-      return { case: index + 1, input, expected, passed, actual: display, ...(trace && { frames }) };
+      return { case: index + 1, input, expected, passed, actual: display, ...(measure && {durationMs:durationMs/runs, runs}), ...(trace && { frames }) };
     } catch (error) {
       return { case: index + 1, input, expected, passed: false, error: String(error?.message || 'Execution failed.').slice(0, 500), ...(trace && { frames }) };
     }

@@ -1,3 +1,4 @@
+import { instrumentNative, readSnapshots } from './trace.js';
 import { validParentheses } from '../../../shared/validParentheses.mjs';
 import { twoSum } from '../../../shared/twoSum.mjs';
 import { validPalindrome } from '../../../shared/validPalindrome.mjs';
@@ -150,7 +151,7 @@ function verdict(status, results = []) {
   return { status, message: verdictMessages[status], results };
 }
 
-function executeJavaScript(functionName, mutatesInput) {
+function executeJavaScript(functionName, mutatesInput, measure) {
   return `const { code, inputs } = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
 let load;
 try {
@@ -162,14 +163,34 @@ try {
 }
 const outputs = inputs.map((args, index) => {
   console.error('@vdcase:' + index);
-  const actual = load()(...args);
+  const solve = load();
+  ${measure ? 'const start=process.hrtime.bigint();' : ''}
+  const actual = solve(...args);
+  ${measure ? 'console.error("@vdms:"+Number(process.hrtime.bigint()-start)/1000000);' : ''}
   return { actual: ${mutatesInput ? 'actual === undefined ? args[0] : actual' : 'actual'} };
 });
+${measure ? 'console.error("@vdmem:"+process.memoryUsage().rss);' : ''}
 console.log(JSON.stringify({ outputs }));`;
 }
 
-function executePython(functionName, mutatesInput) {
-  return `import json, sys
+function executePython(functionName, mutatesInput, trace, measure) {
+  return `import json, sys, time
+def snapshot(frame, event, arg):
+    if frame.f_code.co_filename != 'solution.py':
+        return
+    if event == 'line' and snapshot.left > 0:
+        values = []
+        for k,v in list(frame.f_locals.items())[:16]:
+            if k.startswith('__'): continue
+            try:
+                values.append(k+'='+json.dumps(v, separators=(',', ':'))[:96])
+            except Exception:
+                continue
+        msg = '@vdstep:'+str(frame.f_lineno)+'\\t'+'\\t'.join(values)
+        snapshot.left -= len(msg)+1
+        if snapshot.left >= 0: print(msg, file=sys.stderr, flush=True)
+    return snapshot
+snapshot.left = 7200
 data = json.load(sys.stdin)
 try:
     program = compile(data['code'], 'solution.py', 'exec')
@@ -181,8 +202,13 @@ for index, args in enumerate(data['inputs']):
     print('@vdcase:' + str(index), file=sys.stderr, flush=True)
     scope = {}
     exec(program, scope)
+    ${trace ? 'sys.settrace(snapshot)' : ''}
+    ${measure ? 'start = time.perf_counter_ns()' : ''}
     actual = scope['${functionName}'](*args)
+    ${measure ? 'print("@vdms:"+str((time.perf_counter_ns()-start)/1000000), file=sys.stderr)' : ''}
+    ${trace ? 'sys.settrace(None)' : ''}
     outputs.append({'actual': ${mutatesInput ? 'args[0] if actual is None else actual' : 'actual'}})
+${measure ? 'import resource\nprint("@vdmem:"+str(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss*1024), file=sys.stderr)' : ''}
 print(json.dumps({'outputs': outputs}))`;
 }
 
@@ -194,9 +220,12 @@ function matches(slug, actual, expected) {
   return JSON.stringify(actual) === JSON.stringify(expected);
 }
 
-export async function evaluateSubmission({ language, code, problem, submit = false, probes }) {
+export async function evaluateSubmission({ language, code, problem, submit = false, probes, trace=false, measure=false, adaptation }) {
   const curated = curatedProblems.get(problem.slug);
-  const definition = curated?.definition || problem;
+  const original = curated?.definition || problem;
+  trace = !submit && !adaptation && trace && probes?.length===1;
+  measure = !submit && !trace && !!probes && measure;
+  const definition = !submit && probes && adaptation ? { ...original, functionName:'adapt', adaptation } : original;
   const { functionName, slug } = definition;
   const testCases = !submit && probes ? probes : curated
     ? (submit ? curated.gradingCases : definition.publicCases)
@@ -207,9 +236,10 @@ export async function evaluateSubmission({ language, code, problem, submit = fal
       || activeRuns >= maxConcurrentRuns) return verdict('Runner Unavailable');
 
   const runtime = runtimes[language];
-  const mutatesInput = slug === 'reverse-string';
-  const native = compiled.includes(language) ? nativeRequest(language, definition, code, testCases) : null;
-  const content = native?.content ?? (language === 'JavaScript' ? executeJavaScript(functionName, mutatesInput) : executePython(functionName, mutatesInput));
+  const mutatesInput = !definition.adaptation && slug === 'reverse-string';
+  if (trace && compiled.includes(language)) code=await instrumentNative(language,code,functionName);
+  const native = compiled.includes(language) ? nativeRequest(language, definition, code, testCases, measure) : null;
+  const content = native?.content ?? (language === 'JavaScript' ? executeJavaScript(functionName, mutatesInput, measure) : executePython(functionName, mutatesInput, trace, measure));
   let run, compilation;
   activeRuns += 1;
   try {
@@ -249,8 +279,8 @@ export async function evaluateSubmission({ language, code, problem, submit = fal
     const marker = [...stderr.matchAll(/^@vdcase:(\d+)\s*$/gm)].at(-1);
     const index = Number(marker?.[1]);
     const item = testCases[index];
-    const diagnostic = stderr.replace(/^@vdcase:\d+\s*$/gm, '').trim().slice(-900) || run.message || verdictMessages[status];
-    const results = item ? [{ case: index + 1, input: item.input, expected: item.expected, passed: false, error: diagnostic }] : [];
+    const diagnostic = stderr.replace(/^@vd(?:case|step|ms):.*$/gm, '').trim().slice(-900) || run.message || verdictMessages[status];
+    const results = item ? [{ case: index + 1, input: item.input, expected: item.expected, passed: false, error: diagnostic, ...(trace && {frames:readSnapshots(stderr)}) }] : [];
     return { ...verdict(status, results), diagnostic };
   }
   if (run.status === 'TO') return stopped('Time Limit Exceeded');
@@ -271,13 +301,23 @@ export async function evaluateSubmission({ language, code, problem, submit = fal
   if (output?.syntaxError === true) return { ...verdict('Compile Error'),
     ...(!submit && { diagnostic: String(output.diagnostic || '').slice(0, 500) }) };
   if (!Array.isArray(output?.outputs) || output.outputs.length !== testCases.length) return verdict('Runtime Error');
+  const times=measure ? [...String(run.stderr||'').matchAll(/^@vdms:([0-9.+e-]+)\s*$/gmi)].map(m=>Number(m[1])) : [];
   const results = testCases.map(({ input, expected }, index) => {
     const actual = output.outputs[index]?.actual;
-    return { case: index + 1, passed: matches(slug, actual, expected), input, expected, actual };
+    return { case: index + 1, passed: matches(definition.adaptation?'adapt':slug, actual, expected), input, expected, actual,
+      ...(trace && {frames:readSnapshots(run.stderr)}),
+      ...(measure && times.length===testCases.length && Number.isFinite(times[index]) && times[index]>=0 && {durationMs:times[index]}) };
   });
   const passed = results.filter((result) => result.passed).length;
   const status = passed === testCases.length ? 'Accepted' : 'Wrong Answer';
   const runtimeMs = Number.isFinite(run.cpu_time) ? run.cpu_time : null;
   if (submit) return { ...verdict(status), runtimeMs, message: `${passed} of ${testCases.length} server checks passed.` };
-  return { ...verdict(status, results), runtimeMs };
+  if (!measure) return { ...verdict(status, results), runtimeMs };
+  const sample = Number(/^@vdmem:(\d+)\s*$/m.exec(run.stderr || '')?.[1]);
+  const memoryBytes = sample > 0 && Number.isSafeInteger(sample) ? sample : run.memory;
+  const memoryLabel = sample > 0 ? ({
+    Java: 'JVM heap in use', 'C#': 'Managed heap in use', JavaScript: 'Process resident memory',
+  })[language] || 'Peak resident memory' : 'Judge process memory';
+  return { ...verdict(status, results), runtimeMs,
+    ...(Number.isFinite(memoryBytes) && memoryBytes > 0 && { memoryBytes, memoryLabel }) };
 }

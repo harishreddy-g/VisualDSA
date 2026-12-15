@@ -2,6 +2,8 @@ import express from 'express';
 import cors from 'cors';
 import morgan from 'morgan';
 
+import { sendContact } from './controllers/contactController.js';
+import { limitContact } from './middleware/practiceLimits.js';
 import authRoutes from './routes/authRoutes.js';
 import topicRoutes from './routes/topicRoutes.js';
 import problemRoutes from './routes/problemRoutes.js';
@@ -28,6 +30,7 @@ app.get('/api/health', (_req, res) => res.json({
   mail: isMailConfigured(),
 }));
 
+app.post('/api/contact', limitContact, sendContact);
 app.use('/api/auth', authRoutes);
 app.use('/api/topics', topicRoutes);
 app.use('/api/problems', problemRoutes);

@@ -103,6 +103,16 @@ test('signed-in lesson checkpoints and submissions persist in MongoDB and belong
   const login = (email) => request('/auth/login', 200, { method: 'POST', body: { email, password } });
   const { token } = await login(emails[0]);
   const { token: secondToken } = await login(emails[1]);
+  const sync=(token,events=[])=>request('/progress/me/studio',200,{token,method:'POST',body:{events}});
+  const miss={id:randomUUID(),slug:'maximum-subarray',type:'submission',passed:false,detail:'C++ · Wrong Answer',at:Date.now()};
+  await request('/progress/me/studio',401,{method:'POST',body:{events:[]}});
+  for (const mode of ['trace','adapt','benchmark']) await request('/practice/binary-search/'+mode,401,{method:'POST',body:{}});
+  await sync(token,[miss]);
+  assert.equal((await sync(token,[miss])).records[miss.slug].errors,1);
+  const review={...miss,id:randomUUID(),type:'review',passed:true,at:Date.now()};
+  await sync(token,[review]);
+  assert.ok((await sync(token)).records[miss.slug].due>review.at);
+  assert.deepEqual((await sync(secondToken)).records,{});
   await request('/auth/session', 401);
   await request('/auth/session', 401, { token: 'invalid' });
   const session = await request('/auth/session', 200, { token });

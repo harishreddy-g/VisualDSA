@@ -12,7 +12,7 @@ function lines(type, value) {
   return [String(value)];
 }
 
-function readArgs(sig, language) {
+function readArgs(sig, language, measure) {
   const java = language === 'Java';
   const c = language === 'C';
   const cpp = language === 'C++';
@@ -56,7 +56,15 @@ function readArgs(sig, language) {
   }
   const receiver = c ? '' : cpp ? 'Solution().' : 'new Solution().';
   const result = sig.output === 'void' ? '' : nativeType(sig.output, language) + ' answer = ';
+  const timer = {
+    Java: ['long vdTime=System.nanoTime();','System.err.println("@vdms:"+(System.nanoTime()-vdTime)/1000000.0);'],
+    'C#': ['var vdTime=System.Diagnostics.Stopwatch.StartNew();','Console.Error.WriteLine("@vdms:"+vdTime.Elapsed.TotalMilliseconds.ToString(System.Globalization.CultureInfo.InvariantCulture));'],
+    C: ['struct timespec vdA,vdB;clock_gettime(CLOCK_MONOTONIC,&vdA);','clock_gettime(CLOCK_MONOTONIC,&vdB);fprintf(stderr,"@vdms:%.9f\\n",(vdB.tv_sec-vdA.tv_sec)*1000.0+(vdB.tv_nsec-vdA.tv_nsec)/1e6);'],
+    'C++': ['auto vdTime=std::chrono::steady_clock::now();','cerr<<"@vdms:"<<std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-vdTime).count()<<endl;'],
+  }[language];
+  if (measure) code.push(timer[0]);
   code.push(result + receiver + sig.name + '(' + call.join(',') + ');');
+  if (measure) code.push(timer[1]);
   const variable = sig.output === 'void' ? 'arg0' : 'answer';
   const output = sig.output === 'void' ? 'char[]' : sig.output;
   const array = output.endsWith('[]');
@@ -78,7 +86,7 @@ function readArgs(sig, language) {
   return code.join('\n');
 }
 
-export function nativeRequest(language, problem, code, tests) {
+export function nativeRequest(language, problem, code, tests, measure=false) {
   const sig = signature(problem, language);
   if (!sig) throw new Error('Missing function signature.');
   const stdin = tests.flatMap(({ input }) => sig.args.flatMap(({ name, type }) => lines(type, input[name]))).join('\n') + '\n';
@@ -89,7 +97,14 @@ export function nativeRequest(language, problem, code, tests) {
     C: 'fprintf(stderr,"@vdcase:%d\\n",vdCase);',
     'C++': 'cerr << "@vdcase:" << vdCase << endl;',
   };
-  const loop = 'for(int vdCase=0; vdCase<' + count + '; ++vdCase){\n' + checkpoint[language] + '\n' + readArgs(sig, language) + '\n}';
+  const memory = {
+    Java: 'System.err.println("@vdmem:"+(Runtime.getRuntime().totalMemory()-Runtime.getRuntime().freeMemory()));',
+    'C#': 'Console.Error.WriteLine("@vdmem:"+System.GC.GetTotalMemory(false));',
+    C: 'struct rusage vdUsage; if (getrusage(RUSAGE_SELF,&vdUsage)==0) fprintf(stderr,"@vdmem:%ld\\n", vdUsage.ru_maxrss*1024L);',
+    'C++': 'struct rusage vdUsage; if (getrusage(RUSAGE_SELF,&vdUsage)==0) cerr<<"@vdmem:"<<vdUsage.ru_maxrss*1024L<<endl;',
+  };
+  const loop = 'for(int vdCase=0; vdCase<' + count + '; ++vdCase){\n' + checkpoint[language] + '\n' +
+    readArgs(sig, language, measure) + '\n}' + (measure ? '\n'+memory[language] : '');
   const wrappers = {
     Java: '\nclass VdChecks { static void run() throws Exception {\njava.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(System.in));\n' + loop + '\n}}',
     'C#': '\nclass Program { static void Main() {\n' + loop + '\n}}',
@@ -103,7 +118,7 @@ export function nativeRequest(language, problem, code, tests) {
     const main = 'class Main { public static void main(String[] args) throws Exception { VdChecks.run(); } } ';
     return { content: header + main + code.slice(header.length) + wrappers.Java, stdin, output: sig.output };
   }
-  const prelude = { C: '#define _POSIX_C_SOURCE 200809L\n#include <stdio.h>\n#include <stdlib.h>\n#include <stdbool.h>\n#line 1 "solution.c"', 'C++': '#include <iostream>\n#include <vector>\nusing namespace std;\n#line 1 "solution.cpp"', 'C#': (/using\s+System\s*;/.test(code) ? '' : 'using System;\n') + '#line 1 "Solution.cs"' };
+  const prelude = { C: '#define _POSIX_C_SOURCE 200809L\n#include <stdio.h>\n#include <stdlib.h>\n#include <stdbool.h>\n#include <time.h>\n#include <sys/resource.h>\n#line 1 "solution.c"', 'C++': '#include <iostream>\n#include <chrono>\n#include <sys/resource.h>\n#include <vector>\nusing namespace std;\n#line 1 "solution.cpp"', 'C#': (/using\s+System\s*;/.test(code) ? '' : 'using System;\n') + '#line 1 "Solution.cs"' };
   return { content: prelude[language] + '\n' + code + '\n' + wrappers[language], stdin, output: sig.output };
 }
 
