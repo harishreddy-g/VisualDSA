@@ -24,6 +24,20 @@ test('Piston runs all six languages, rejects bugs and handles compilation errors
     const accepted = await run(correct, true);
     assert.equal(accepted.status, 'Accepted', accepted.diagnostic);
     assert.deepEqual(accepted.results, []);
+    if (language === 'JavaScript') {
+      const skipped = await run(`function search(nums, target) {
+        let low = 0, high = nums.length - 1;
+        while (low <= high) {
+          const mid = Math.floor((low + high) / 2);
+          if (nums[mid] === target) return mid;
+          if (nums[mid] < target) low = mid + 2;
+          else high = mid - 1;
+        }
+        return -1;
+      }`, true);
+      assert.equal(skipped.status, 'Wrong Answer');
+      assert.deepEqual(skipped.results, []);
+    }
     const wrong = await run(starters[language], true);
     assert.equal(wrong.status, 'Wrong Answer');
     assert.deepEqual(wrong.results, []);

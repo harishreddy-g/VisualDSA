@@ -3,7 +3,7 @@ import { runJavaScriptLocally } from '../utils/localJudge.js';
 import { referenceFrames } from './challenges.js';
 import { simplerCases } from './explore.js';
 
-export async function runChecks(problem, attempt, cases, signal, mode = 'probe', index = 0) {
+export async function runChecks(problem, attempt, cases, signal, mode = 'probe', index = 0, edit) {
   const { language, code } = attempt;
   // Keep device-only JavaScript off the network. Online submissions can also
   // measure process memory in the same sandbox used for grading.
@@ -14,6 +14,7 @@ export async function runChecks(problem, attempt, cases, signal, mode = 'probe',
       compare: mode === 'adapt' ? undefined : problem.comparison,
       signal,
       trace: mode === 'trace',
+      edit,
       measure: mode === 'benchmark',
     });
   }
@@ -25,6 +26,7 @@ export async function runChecks(problem, attempt, cases, signal, mode = 'probe',
       code,
       cases: cases.map(({ input, expected }) => ({ input, expected })),
       index,
+      edit,
     }),
   });
 }

@@ -4,11 +4,30 @@ VisualDSA is a data structures and algorithms learning platform with guided visu
 
 ## What you can do
 
-- Work through **142 problems** in the browser or online, including **10 additional exercises per roadmap track**.
-- Follow **12 tracks** covering Arrays & Hashing, Two Pointers, Searching, Sorting, Stack, Sliding Window, Linked List, Queue, Trees, Graphs, Tries, and Dynamic Programming.
+- Work through **502 exercises** in the browser or online. The 142 original exercises are joined by 45 core algorithms and 315 applied variations. Filter by **Core** or **Applied** in Problems.
+- Follow **17 tracks** covering Arrays & Hashing, Two Pointers, Searching, Sorting, Stack, Sliding Window, Linked List, Queue, Trees, Graphs, Tries, Dynamic Programming, Bit Manipulation, Heaps, Greedy, Recursion & Backtracking, and Advanced Graphs.
 - Step through guided examples such as Two Sum's hash map, Valid Parentheses' stack, and Binary Search's shrinking `low`, `mid`, and `high` range. The Visualizer Lab also includes six sorting algorithms and interactive data structure labs.
 - Filter the catalog by difficulty, track, tag, and solved or bookmarked status. Use the Today page for a daily challenge, Study Plans for a practice sequence, and the Cheatsheet for complexity and pattern references.
-- Work in a resizable desktop editor or switch between **Problem**, **Code**, and **Results** on mobile. With Piston configured, all 142 problems support **JavaScript, Python, Java, C, C++ and C#**. Each language has a separate draft per problem.
+- Work in a resizable desktop editor or switch between **Problem**, **Code**, and **Results** on mobile. With Piston configured, all 502 problems support **JavaScript, Python, Java, C, C++ and C#**. Each language has a separate draft per problem.
+
+## Learning plans and interview practice
+
+Open **Explore → Interview prep** or visit /career. The plan combines saved mistakes and delayed mastery checks with the last 30 days of online submissions. It prioritizes due practice, then recommends unsolved exercises in weak topics. The readiness report shows observed activity, including one all-time mastery count.
+
+- **Interview** offers a random or selected problem. Blind mode hides labels and hints in the interface. The problem URL and required function signature are still visible. The four-stage mock uses Gemini when available and a clearly labeled self-check when offline. Named company tracks are independent practice scenarios.
+- **Pair coding** creates a two-hour private room. Both partners sign in. Anyone with the invite can edit, so share it privately. Publish explicitly to update the other editor. Clients check for new versions every three seconds. Conflicting edits require a comparison before publishing. The creator can close the room early.
+- **Weekly contest** rotates three exercises on Monday at 00:00 UTC. Joining creates a random alias. Only distinct accepted online submissions during the active enrollment count. Browser grades, samples and client progress events cannot score. Ties share a rank. These are practice events with no proctoring.
+- **My plan → Saved work on this device** controls browser notes. Notes include lab state, test suites, custom cases, revisions and interview feedback. They are keyed by learner and expire from the UI after 30 days. Old notes are evicted as new ones are saved, with a 100-entry limit and a browser storage quota. Drafts and server submissions are separate. Clear site data before handing a shared browser to someone else.
+- **Optional student study** records three tasks in the current tab. Only submitting the response sends study data. Students can delete it. Responses expire after 30 days. Admins can view aggregate results from five participants and service metrics on /career/study.
+
+### Operations and verification
+
+- Server startup upserts missing catalog entries. The five new tracks use bounded sequences of 1–12 integers to enable exhaustive checks and interactive traces. Applied tasks cover prefixes, windows, removal, cuts, interval counts, batch partitioning and segment selection. The first example includes a worked explanation. Regenerate the original catalog regression fixtures with `node scripts/generateChecks.mjs` after reviewing any reference changes.
+- Set FRONTEND_URL or comma-separated CLIENT_ORIGINS for deployed frontends. The development server also allows localhost. The API accepts signed bearer sessions. Admin routes check current account roles. Keep Piston isolated and private.
+- RUNNER_CONCURRENCY defaults to 4. RUNNER_DAILY_LIMIT defaults to 5000 jobs and AI_DAILY_LIMIT to 500 provider calls. Set a daily limit to 0 to disable that service. Limits and latency buckets are per API process. Daily counts reset at midnight UTC or on restart. Multi-instance deployments need shared quotas for a global spending cap.
+- GET /api/admin/metrics returns usage, failures, response time buckets and recent HTTP errors. It omits source code, URLs, tokens, and account identifiers. The counters are in memory. Export them to a monitoring system for historical trends.
+- Run npm test and npm run build --prefix client. With MongoDB available, set VISUALDSA_TEST_MONGO_URI and run node --test server/test/accountProgress.test.js server/test/contact.test.js. With Piston running, set VISUALDSA_TEST_PISTON_URL to the execute endpoint and run node --test server/test/languages.test.js server/test/replay.test.js.
+- Run npm run test:load against a local seeded API. VISUALDSA_LOAD_PORT defaults to 5000. This sends 120 read-only requests at concurrency six. It does not submit code or contact Gemini.
 
 ## When to sign in
 
@@ -24,11 +43,23 @@ When prompted, choose **Sign in** or **Create account**. New accounts enter the 
 4. Choose **Simulate cost → Run benchmark** after compilation. The browser worker measures device-only JavaScript. Online benchmarks use Piston for all six languages and record time around each call. The results label the runtime’s memory metric (resident memory, peak resident memory or heap usage) and include judge CPU time when available. Memory includes runtime overhead. The daily projection uses the sample mean, traffic and price per core-hour, assuming one busy core per call. Startup, compilation and network time are excluded from the call timer. Small examples, clock resolution, warm-up and sandbox limits affect measurements. The separate growth models let you change the input size and resource assumptions. Neither projection represents an actual bill.
 5. **Ask AI** opens the tutor. Sending a question from a problem includes recent chat, the exercise, language and verdict. Attach code explicitly for each message, or choose the separate Gemini complexity review inside the simulator. The site labels local tips when live AI is unavailable.
 
+## Practice lab
+
+Choose **Run** or **Submit** on any of the 502 problems, then open **Practice lab** under Results. Sign in if prompted. The lab works on a snapshot in the selected language (JavaScript, Python, Java, C, C++ or C#). Close and reopen it to continue the same experiment. Run the same code in the same language to resume an experiment on this browser. Changing the solution opens a separate replay. Inspect arrays, JSON objects, likely index variables and recorded call depth. Native call depth covers the instrumented solution method. Long structures, cyclic references and optimized code can limit what is visible. Index arrows use variable names and values. A local C integer pointer can be compared to the first input buffer without showing raw addresses.
+
+- **Time-travel debugger** records a public input. Step back or forward, edit one available integer and rerun from the beginning with the edit applied at that step. The lab verifies the replay prefix and changed value before showing the new outcome. Restore the original trace to try another edit. Input changes are also supported. Snapshots are bounded, so an incomplete execution, unsupported syntax or an unavailable local variable may limit replay.
+- **Invariant checker** checks an assumption on every observed step or just before a selected line. Try `i < nums.length`, `left <= right + 1`, `i >= prev.i` or `target == initial.target`. The checker jumps to the first observed violation and skips missing or incompatible values. These rules use a small comparison grammar. They never evaluate arbitrary expressions.
+- **Teach-back** gives a writing checklist and a worked example. Request feedback to send your explanation, code and problem context to Gemini for a strength, a gap and a follow-up question.
+- **AI solution evolution** lets you request up to two successive code revisions from Gemini or write your own. Inspect each version before running it. Compare both versions against the same public inputs and use a passing revision as your draft only if your editor still contains the original code. The lab never submits a revision automatically.
+- **Test case challenge** presents three faulty variants that pass the starting example. Write up to 12 valid JSON inputs. The public reference computes expected values and scores the same bugs across languages. Run the suite on your own code, then open any case in the debugger.
+
+JavaScript replay runs in the browser worker. The other five languages use the configured Piston runtimes. Edits are limited to a signed integer between -1,000,000 and 1,000,000 at a reported step on a single public trace. They cannot be applied during grading. Live coaching uses the authenticated, rate-limited `POST /api/ai/practice/:slug` route with `GEMINI_API_KEY`. Local guides and manual revisions remain available if the provider is offline. The lab does not send code to Gemini until you request AI feedback or a revision.
+
 ## Practice Studio
 
 Open **Explore → Guided practice tools** or the Dashboard for standalone activities. Sign in for trace playback and prediction mode.
 
-- **Understand** — Each of the 142 problems has a walkthrough and **Predict before playing**. The original 13 lessons keep their specialized visualizations. Other exercises show the steps of a reference implementation on small public or custom examples. The real-world lab includes ten interactive scenarios.
+- **Understand** — Each of the 502 problems has a walkthrough and **Predict before playing**. The original 13 lessons keep their specialized visualizations. Other exercises show the steps of a reference implementation on small public or custom examples. The real-world lab includes ten interactive scenarios.
 - **Diagnose** — Start with your own draft in JavaScript, Python, Java, C, C++ or C#. To work without a draft, choose **Break my algorithm → Try a prepared bug**. **Mistake memory** schedules reviews after 1, 3, 7 and 14 days of successful review.
 - **Master** — Solve a changed requirement. Finish the trace, predict correctly, pass a submission, find a counterexample and pass a variation to unlock an independent retest after three days. Use the starter signature and sample shown for your language.
 
@@ -234,7 +265,7 @@ docker compose config --quiet
 docker compose -f docker-compose.yml -f docker-compose.piston.yml config --quiet
 ```
 
-The production frontend build is written to `client/dist`. The regression suite covers generated examples, reference traces, prediction choices, variations, delayed checks, language adapters, verdicts and offline sync. Run the optional server tests with a local MongoDB and Piston instance to exercise live compiler replays, timings and account isolation.
+The production frontend build is written to `client/dist`. The regression suite checks challenge coverage, debugging, invariant evaluation, coaching with simulated responses across all problem and language combinations, generated examples, reference traces, prediction choices, variations, delayed checks, language adapters, verdicts and offline sync. Run the optional server tests with a local MongoDB and Piston instance to exercise live compiler replays, timings and account isolation.
 
 The account integration test uses MongoDB and a simulated judge. Set `VISUALDSA_TEST_MONGO_URI` to a development MongoDB instance, then run `node --test server/test/accountProgress.test.js server/test/contact.test.js`. The contact test checks guest submissions, validation, rate limits, admin access and resolution. Each test creates and removes its own temporary database. GitHub Actions runs both tests and checks that the API starts and serves the catalog.
 
@@ -243,6 +274,7 @@ Run the integration tests against the configured local judge with PowerShell.
 ```powershell
 $env:VISUALDSA_TEST_PISTON_URL = 'http://127.0.0.1:2000/api/v2/execute'
 node --test server/test/languages.test.js
+node --test server/test/replay.test.js
 ```
 
 The suite checks all six languages on correct code, incorrect code, compilation errors, runtime errors and custom input. It also exercises array returns, in-place changes, matrices and 64-bit integers.

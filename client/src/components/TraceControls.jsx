@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
-const control = 'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-slate-700 px-3 text-sm font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-40';
+const control = 'inline-flex min-h-11 max-w-full break-all items-center justify-center gap-1.5 rounded-lg border border-slate-700 px-3 text-sm font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-40';
 
 export default function TraceControls({ stepIndex, lastIndex, playing, seek, togglePlayback, slug, predicting, togglePrediction, question, answer, guess, continuePrediction }) {
   const finished = stepIndex === lastIndex;
@@ -13,7 +13,9 @@ export default function TraceControls({ stepIndex, lastIndex, playing, seek, tog
         {playing && !finished ? <><Pause size={15} /> Pause</> : <><Play size={15} /> {finished ? 'Replay' : 'Play'}</>}
       </button>}
       <button type="button" className={control} onClick={() => seek(0)} aria-label="Reset trace"><RotateCcw size={15} /></button>
-      <span className="text-sm tabular-nums text-slate-400">Step {stepIndex} of {lastIndex}</span>
+      <span role="status" className="text-sm tabular-nums text-slate-400">Step {stepIndex} of {lastIndex}</span>
+      {!predicting && lastIndex>1 && <input type="range" aria-label="Visualization step" className="h-11 w-full accent-violet-400 sm:hidden" min={0} max={lastIndex}
+        value={stepIndex} onChange={e=>seek(Number(e.target.value))} />}
       {slug && <div className="w-full space-y-3 border-t border-slate-800 pt-3 text-sm">
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" aria-pressed={predicting} onClick={togglePrediction} className={control + ' aria-pressed:border-cyan-400 aria-pressed:text-cyan-200'}>{predicting ? 'Exit prediction mode' : 'Predict before playing'}</button>

@@ -11,7 +11,7 @@ router.get('/', getProblems);
 router.get('/:slug', getProblemBySlug);
 router.post('/', protect, requireAdmin, createProblem);
 router.post('/:slug/run', limitRuns, runProblem);
-router.post('/:slug/submit', protect, submitSolution);
+router.post('/:slug/submit', protect, limitRuns, submitSolution);
 router.get('/:slug/submissions', protect, getSubmissions);
 router.post('/:slug/hint', tutorAccess, getHint);
 router.post('/:slug/analyze', tutorAccess, getAnalysis);

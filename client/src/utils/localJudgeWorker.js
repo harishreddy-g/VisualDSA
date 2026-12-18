@@ -1,4 +1,4 @@
-self.onmessage = ({ data: { code, functionName, testCases, compare, trace, measure } }) => {
+self.onmessage = ({ data: { code, functionName, testCases, compare, trace, measure, edit } }) => {
   let makeSolution;
   try {
     makeSolution = new Function(...(trace ? ['__studioCapture'] : []), `"use strict";\n${code}\n;return ${functionName};`);
@@ -13,17 +13,25 @@ self.onmessage = ({ data: { code, functionName, testCases, compare, trace, measu
   const results = testCases.map(({ input, expected }, index) => {
     const args = Object.values(copy(input));
     const frames = [];
-    function capture(line, read) {
+    function capture(line, read, writes = {}) {
       if (frames.length >= 160) return;
-      const values = {};
+      const values = Object.create(null);
+      const editable = [];
       for (const [key, get] of Object.entries(read)) {
         try {
-          const item = get();
+          let item = get();
+          if (Number.isSafeInteger(item) && Object.hasOwn(writes, key) && /^[a-zA-Z_$][\w$]{0,79}$/.test(key)) {
+            editable.push(key);
+            if (edit?.step === frames.length && edit.name === key) {
+              writes[key](edit.value);
+              item = get();
+            }
+          }
           const value = item instanceof Map || item instanceof Set ? [...item] : item;
           values[key] = (stringify(value) ?? 'undefined').slice(0, 240);
         } catch { /* Uninitialized binding or cyclic structure. */ }
       }
-      frames.push({ line, values });
+      frames.push({ line, values, editable, depth: capture.depth || 1 });
     }
     try {
       const solve = trace ? makeSolution(capture) : makeSolution();

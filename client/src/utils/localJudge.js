@@ -28,7 +28,7 @@ const frameHtml = `<!doctype html>
   }, { once: true });
 </script>`;
 
-export async function runJavaScriptLocally(code, functionName, testCases, { compare, signal, trace = false, measure = false } = {}) {
+export async function runJavaScriptLocally(code, functionName, testCases, { compare, signal, trace = false, measure = false, edit } = {}) {
   const unavailable = { status: 'Runner Unavailable', message: 'The local JavaScript runner is unavailable for this problem.', results: [], source: 'local' };
   if (!/^[\p{ID_Start}_$][\p{ID_Continue}$]*$/u.test(functionName || '') || !testCases.length || signal?.aborted) return unavailable;
 
@@ -54,7 +54,7 @@ export async function runJavaScriptLocally(code, functionName, testCases, { comp
 
     signal?.addEventListener('abort', abort, { once: true });
     channel.port1.onmessage = ({ data }) => finish(data);
-    frame.onload = () => frame.contentWindow.postMessage({ code, functionName, testCases, compare, trace, measure }, '*', [channel.port2]);
+    frame.onload = () => frame.contentWindow.postMessage({ code, functionName, testCases, compare, trace, measure, edit }, '*', [channel.port2]);
     timer = setTimeout(() => finish(unavailable), timeoutMs + 3000);
     document.body.append(frame);
   });
@@ -66,9 +66,9 @@ export function createLocalAnalysis(problem) {
     return {
       timeComplexity: 'O(?)',
       spaceComplexity: 'O(?)',
-      explanation: 'No curated analysis is available for this problem yet.',
+      explanation: problem?.hints?.join(' ') || 'Trace the operations on a small input and compare how many times each value is visited as the input grows.',
       approaches: [],
-      codeReview: 'Compare your solution with the problem pattern and test edge cases.',
+      codeReview: 'Run the smallest legal case first. Compare it with a larger case in the cost simulator. Two timings alone cannot establish Big O.',
       source: 'local',
     };
   }

@@ -1,7 +1,6 @@
 import mongoose from 'mongoose';
 import { validateContact } from '../../../shared/contact.mjs';
 import ContactMessage from '../models/ContactMessage.js';
-import User from '../models/User.js';
 
 const statuses = ['open', 'resolved'];
 const clean = value => typeof value === 'string' ? value.trim() : '';
@@ -17,19 +16,6 @@ export async function sendContact(req, res) {
     res.status(201).json({ reference });
   } catch {
     res.status(503).json({ message: 'We could not save your message. Please try again later.' });
-  }
-}
-
-// A role in a signed session can outlive the account's admin access.
-export async function checkInboxAccess(req, res, next) {
-  res.set('Cache-Control', 'no-store');
-  try {
-    if (!await User.exists({ _id: req.user.id, role: 'admin' })) {
-      return res.status(403).json({ message: 'Admin access required' });
-    }
-    next();
-  } catch {
-    res.status(503).json({ message: 'Cannot check inbox access right now.' });
   }
 }
 

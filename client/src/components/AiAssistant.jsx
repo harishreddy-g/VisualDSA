@@ -1,3 +1,4 @@
+import { useNote, sharedNote } from '../studio/notebook';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAccess } from '../context/AccessContext';
@@ -15,7 +16,7 @@ export default function AiAssistant({ problem, attempt, language, draft, request
   const home = useLocation().pathname === '/';
   const { token, requireAccess } = useAccess();
   const [open, setOpen] = useState(false);
-  const [messages, setMessages] = useState([starterMessage]);
+  const [messages, setMessages] = useNote(problem ? sharedNote(problem.slug,'chat-'+language) : 'chat',[starterMessage]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const endRef = useRef(null);
@@ -60,7 +61,7 @@ export default function AiAssistant({ problem, attempt, language, draft, request
   };
 
   const ask = async (content) => {
-    const nextMessages = [...messages, { role: 'user', content }];
+    const nextMessages = [starterMessage,...messages.slice(1).slice(-12), { role: 'user', content }];
     setMessages(nextMessages);
     setInput('');
     setOpen(true);
@@ -70,6 +71,7 @@ export default function AiAssistant({ problem, attempt, language, draft, request
     const context = [
       'VisualDSA. Students run examples and submit in Problems. Diagnosis and Break my algorithm appear on failed submissions. Simulate cost follows submission. Lessons and prepared exercises are in Explore.',
       problem && [problem.title, language, problem.description?.slice(0, 1200)].join(' · '),
+      problem && JSON.stringify({constraints:problem.constraints,examples:problem.examples?.slice(0,2)}).slice(0,800),
       attempt && 'Latest result ' + attempt.status,
       attach && askAboutCode && 'Code in ' + language + '\n' + askAboutCode.slice(0,12000),
       attach && attempt?.diagnostic,
@@ -82,7 +84,7 @@ export default function AiAssistant({ problem, attempt, language, draft, request
         signal: controller.current.signal,
         body: JSON.stringify({ messages: nextMessages.slice(1).slice(-7), context: guestHome ? undefined : context }),
       });
-      if (result.source !== 'gemini' || !result.reply) throw new Error('Unavailable');
+      if (result.source !== 'gemini' || typeof result.reply!=='string'||!result.reply.trim()||result.reply.length>12000) throw new Error('Unavailable');
       setSource('Gemini');
       setMessages((current) => [...current, { role: 'assistant', content: result.reply }]);
     } catch (error) {

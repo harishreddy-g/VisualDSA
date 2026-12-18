@@ -1,3 +1,4 @@
+import { appliedPractice } from '../../../shared/practice/applied.mjs';
 import { additionalExercises } from '../../../shared/additionalExercises.mjs';
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
@@ -78,7 +79,7 @@ export const problems = [
     languages: ['JavaScript', 'Java', 'C', 'C++', 'Python'],
   },
   ...stackExercises,
-  ...[...algorithmExercises, ...foundationExercises, ...expandedPractice].map((problem) => ({ ...problem, testCases: problem.publicCases })),
+  ...[...algorithmExercises, ...foundationExercises, ...expandedPractice, ...appliedPractice].map((problem) => ({ ...problem, testCases: problem.publicCases })),
 ].map(problem => {
   const starterCode = getPracticeStarters(problem);
   return { ...problem, starterCode, languages: Object.keys(starterCode) };

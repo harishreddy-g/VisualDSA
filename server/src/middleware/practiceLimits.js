@@ -2,7 +2,7 @@ import { protect } from './auth.js';
 
 // Bound memory and provider usage even for unauthenticated practice. These
 // counters are per API process. Use a shared gateway for multi-instance quotas.
-function perMinute(perClient, globalLimit) {
+export function perMinute(perClient, globalLimit, identity = req => req.ip) {
   let start = Date.now();
   const counts = new Map();
   let total = 0;
@@ -12,12 +12,13 @@ function perMinute(perClient, globalLimit) {
       total = 0;
       start = Date.now();
     }
-    const count = counts.get(req.ip) || 0;
+    const key = identity(req);
+    const count = counts.get(key) || 0;
     if (count >= perClient || total >= globalLimit) {
       res.set('Retry-After', String(Math.max(1, Math.ceil((start + 60000 - Date.now()) / 1000))));
       return res.status(429).json({ message: 'Please wait a minute before trying again.' });
     }
-    counts.set(req.ip, count + 1);
+    counts.set(key, count + 1);
     total++;
     next();
   };

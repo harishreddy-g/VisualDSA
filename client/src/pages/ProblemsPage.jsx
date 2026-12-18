@@ -15,6 +15,7 @@ const desktopGrid = 'lg:grid-cols-[64px_minmax(0,1fr)_100px_150px_150px_50px] lg
 export default function ProblemsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [problems, setProblems] = useState(problemBank);
+  const [count,setCount]=useState(40);
   const [bookmarks, setBookmarks] = useState(() => getStoredSlugs('bookmarks'));
   const solvedSet = new Set(getLearnerSolvedSlugs());
   const bookmarkSet = new Set(bookmarks);
@@ -22,18 +23,20 @@ export default function ProblemsPage() {
     { key: 'difficulty', label: 'Difficulty', empty: 'All difficulties', options: ['Easy', 'Medium', 'Hard'] },
     { key: 'status', label: 'Status', empty: 'All statuses', options: ['Todo', 'Solved', 'Bookmarked'] },
     { key: 'track', label: 'Track', empty: 'All tracks', options: getAllTracks(problems) },
+    { key:'type', label:'Practice type', empty:'All exercises', options:['Core','Applied'] },
     { key: 'tag', label: 'Tag', empty: 'All tags', options: getAllTags(problems) },
   ];
 
   useEffect(() => {
     const controller = new AbortController();
-    apiFetch('/problems', { signal: controller.signal })
+    apiFetch('/problems?compact=1', { signal: controller.signal })
       .then((remote) => { if (Array.isArray(remote)) setProblems(mergeProblemLists(remote)); })
       .catch(() => {});
     return () => controller.abort();
   }, []);
 
   function changeFilter(key, value) {
+    setCount(40);
     const next = new URLSearchParams(searchParams);
     if (value) next.set(key, value);
     else next.delete(key);
@@ -58,6 +61,8 @@ export default function ProblemsPage() {
       .some((entry) => entry?.toLowerCase().includes(query));
     const solved = solvedSet.has(problem.slug);
     const matchesStatus = !status || (status === 'Solved' && solved) || (status === 'Todo' && !solved) || (status === 'Bookmarked' && bookmarkSet.has(problem.slug));
+    const applied=problem.applied&&problem.baseSlug!==problem.slug;
+    if(searchParams.get('type') && searchParams.get('type')!==(applied?'Applied':'Core')) return false;
     return matchesSearch && matchesStatus && (!difficulty || problem.difficulty === difficulty)
       && (!track || problem.track === track) && (!tag || problem.tags?.includes(tag));
   });
@@ -67,7 +72,7 @@ export default function ProblemsPage() {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-white">Practice problems</h1>
-          <p className="mt-2 text-sm text-slate-300">Choose a problem and language. Run examples, then submit to debug your code or compare performance.</p>
+          <p className="mt-2 text-sm text-slate-300">Start with a core problem or apply it to a new constraint. <Link className="text-cyan-200" to="/career">See your next steps →</Link></p>
         </div>
         <span className="rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-sm font-medium text-slate-200">{problems.filter(({ slug }) => solvedSet.has(slug)).length} of {problems.length} solved</span>
       </header>
@@ -92,7 +97,7 @@ export default function ProblemsPage() {
         </div>
         {filtered.length === 0 && <p className="p-8 text-center text-sm text-slate-300">No problems match these filters.</p>}
         <ul aria-label="Problems">
-          {filtered.map((problem) => {
+          {filtered.slice(0,count).map((problem) => {
             const solved = solvedSet.has(problem.slug);
             const bookmarked = bookmarkSet.has(problem.slug);
             return (
@@ -113,6 +118,7 @@ export default function ProblemsPage() {
             );
           })}
         </ul>
+        {count<filtered.length && <button className="min-h-12 w-full bg-violet-950/50 text-sm text-violet-100" onClick={()=>setCount(count+40)}>Show more · {count} of {filtered.length}</button>}
       </div>
     </section>
   );

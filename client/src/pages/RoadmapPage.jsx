@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowRight, BookOpen, CheckCircle2, Layers } from 'lucide-react';
-import { problemBank, roadmapTracks } from '../data/problemBank';
+import { problemBank, allTracks as roadmapTracks } from '../data/problemBank';
 import { arraysLesson, getProblemLesson, twoPointersLesson } from '../data/guidedLessons';
 import { getLearnerSolvedSlugs, hasTracedLesson, readLessonProgress } from '../utils/learningProgress';
 
@@ -91,7 +91,8 @@ export default function RoadmapPage() {
                     ))}
                   </div>
                   <div className="grid gap-2 md:grid-cols-2">
-                    {trackProblems.map((problem) => {
+                    {trackProblems.length>15&&<Link className="text-sm text-cyan-200" to={'/problems?track='+encodeURIComponent(track.title)}>All {trackProblems.length} exercises →</Link>}
+                    {trackProblems.slice(0,15).map((problem) => {
                       const solved = solvedSet.has(problem.slug);
                       return (
                         <Link

@@ -1,3 +1,4 @@
+import User from '../models/User.js';
 import { verifyToken } from '../utils/auth.js';
 
 export const protect = (req, res, next) => {
@@ -13,13 +14,20 @@ export const protect = (req, res, next) => {
   next();
 };
 
-export const requireAdmin = (req, res, next) => {
+export const requireAdmin = async (req, res, next) => {
   if (req.user?.role !== 'admin') return res.status(403).json({ message: 'Admin access required' });
-  next();
+  try {
+    if (!(await User.exists({ _id: req.user.id, role: 'admin' })))
+      return res.status(403).json({ message: 'Admin access required' });
+    next();
+  } catch (error) {
+    next(error);
+  }
 };
 
 export const protectSelfOrAdmin = (req, res, next) => {
-  if (req.user?.role !== 'admin' && req.user?.id !== req.params.userId) {
+  if (req.user?.id !== req.params.userId) {
+    if (req.user?.role === 'admin') return requireAdmin(req, res, next);
     return res.status(403).json({ message: 'You can only access your own progress' });
   }
   next();

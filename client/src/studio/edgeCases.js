@@ -1,3 +1,4 @@
+import { evaluateApplied } from '../../../shared/practice/applied.mjs';
 // Small independent examples for feedback. Each has an input tuple, a public
 // expected result and the reason it matters. Never import private grading data here.
 const examples = {
@@ -145,6 +146,10 @@ const examples = {
 };
 
 export function edgeCase(problem) {
+  if (problem.applied) {
+    const nums = [31];
+    return { input: { nums }, expected: evaluateApplied(problem.slug, nums), reason: 'Check the smallest legal length and the largest legal value together.' };
+  }
   const row = examples[problem.slug];
   if (!row) return null;
   const [args, expected, reason] = row;

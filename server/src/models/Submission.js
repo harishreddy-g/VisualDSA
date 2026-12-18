@@ -10,4 +10,6 @@ const submissionSchema = new mongoose.Schema({
 
 submissionSchema.index({ userId: 1, status: 1, createdAt: -1 });
 
+submissionSchema.index({ problemId: 1, status: 1, createdAt: -1, userId: 1 });
+
 export default mongoose.model('Submission', submissionSchema);

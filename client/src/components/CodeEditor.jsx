@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import MonacoEditor from '@monaco-editor/react';
 import { Loader2 } from 'lucide-react';
 
@@ -23,6 +23,16 @@ function EditorLoader() {
 }
 
 export default function CodeEditor({ value, onChange, language = 'JavaScript', height = '100%' }) {
+  const input = useRef(null);
+  function insert(text) {
+    const el=input.current;
+    const {selectionStart:a,selectionEnd:b}=el;
+    const pair=text.length===2&&text.trim();
+    onChange(value.slice(0,a)+text.slice(0,pair?1:text.length)+(pair?value.slice(a,b)+text[1]:'')+value.slice(b));
+    const caret=pair?b+1:a+text.length;
+    el.focus();
+    requestAnimationFrame(()=>el.setSelectionRange(caret,caret));
+  }
   const monacoLang = LANG_MAP[language] || 'javascript';
   const [compact, setCompact] = useState(() => window.matchMedia('(max-width: 1023px)').matches);
   const [usePlainEditor, setUsePlainEditor] = useState(false);
@@ -43,7 +53,13 @@ export default function CodeEditor({ value, onChange, language = 'JavaScript', h
 
   if (compact || usePlainEditor) {
     return (
-      <textarea
+      <div>
+      {compact && <div className="flex gap-1 overflow-x-auto bg-slate-900 px-2 py-1" role="group" aria-label="Code shortcuts">
+        {['  ','()','[]','{}','=',':',';','<','>','+','-','_'].map(symbol=><button key={symbol}
+          className="min-h-11 min-w-11 rounded-lg border border-slate-700 font-mono text-violet-100"
+          type="button" onPointerDown={e=>e.preventDefault()} onClick={()=>insert(symbol)}>{symbol.trim()||'Tab'}</button>)}
+      </div>}
+      <textarea ref={input}
         aria-label="Solution code"
         autoCapitalize="off"
         autoComplete="off"
@@ -53,6 +69,7 @@ export default function CodeEditor({ value, onChange, language = 'JavaScript', h
         className="code-editor block min-h-60 w-full resize-y bg-[#100d1c] p-4 text-base leading-6 text-slate-100 focus-visible:outline-offset-[-2px]"
         style={{ height, tabSize: 2 }}
       />
+      </div>
     );
   }
 

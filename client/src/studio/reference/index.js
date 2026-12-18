@@ -1,3 +1,4 @@
+import { evaluateApplied } from '../../../../shared/practice/applied.mjs';
 import { sequence } from './sequences.js';
 import { structures } from './structures.js';
 import { graphs, trees, dictionary } from './graphs.js';
@@ -303,7 +304,7 @@ export function reference(problem, data, trace = false) {
   const keys = Object.keys(problem.testCases[0].input);
   valid(Object.keys(data).length === keys.length && keys.every((k) => Object.hasOwn(data, k)));
   const input = Object.fromEntries(keys.map((k) => [k, data[k]]));
-  validate(problem, input);
+  if (!problem.applied) validate(problem, input);
   const frames = [];
   function step(title, state) {
     if (!trace || frames.length >= 80) return;
@@ -317,7 +318,7 @@ export function reference(problem, data, trace = false) {
   }
   const solve = problem.parameters ? algorithms[problem.track] || sequence : sequence;
   step('Start with the input', input);
-  const expected = solve(problem.slug, input, step);
+  const expected = problem.applied ? evaluateApplied(problem.slug,input.nums,trace ? step : undefined) : solve(problem.slug, input, step);
   valid(expected !== undefined);
   if (frames.length === 80) frames.pop();
   step('Return the answer', { result: expected });

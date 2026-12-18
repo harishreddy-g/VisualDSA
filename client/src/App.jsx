@@ -1,3 +1,5 @@
+import './pages/career.css';
+import { StudyProgress } from './components/Study';
 import { syncStudio } from './studio/progress';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Routes, Route, NavLink, Navigate, Link, useLocation } from 'react-router-dom';
@@ -20,7 +22,7 @@ import { ToastProvider } from './context/ToastContext';
 import { AccessProvider, useAccess } from './context/AccessContext';
 import AuthPage from './pages/AuthPage';
 import CheatsheetPage from './pages/CheatsheetPage';
-import DashboardPage from './pages/DashboardPage';
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 import GraphVisualizer from './pages/GraphVisualizer';
 import HomePage from './pages/HomePage';
 import LinkedListVisualizer from './pages/LinkedListVisualizer';
@@ -29,13 +31,13 @@ import ProblemsPage from './pages/ProblemsPage';
 import QueueVisualizer from './pages/QueueVisualizer';
 import RoadmapPage from './pages/RoadmapPage';
 import SearchingPage from './pages/SearchingPage';
-import SortingPage from './pages/SortingPage';
+const SortingPage = lazy(() => import('./pages/SortingPage'));
 import SortingVisualizerPage from './pages/SortingVisualizerPage';
 import StackVisualizer from './pages/StackVisualizer';
 import StackLessonPage from './pages/StackLessonPage';
 import { arraysLesson, stackLesson, twoPointersLesson } from './data/guidedLessons';
 import { syncAccountProgress } from './utils/learningProgress';
-import StudyPlansPage from './pages/StudyPlansPage';
+const StudyPlansPage = lazy(() => import('./pages/StudyPlansPage'));
 import TreeVisualizer from './pages/TreeVisualizer';
 import VisualizerLabPage from './pages/VisualizerLabPage';
 import SiteFooter from './components/SiteFooter';
@@ -48,6 +50,7 @@ const AlgorithmLessonPage = lazy(() => import('./pages/AlgorithmLessonPage'));
 const ProblemDetailPage = lazy(() => import('./pages/ProblemDetailPage'));
 const InfoPage = lazy(() => import('./pages/InfoPage'));
 const SupportInbox = lazy(() => import('./pages/SupportInbox'));
+const CareerPage=lazy(()=>import('./pages/CareerPage'));
 const Studio = lazy(() => import('./studio/Studio'));
 
 const primaryNav = [
@@ -57,6 +60,7 @@ const primaryNav = [
 ];
 
 const exploreLinks = [
+  { to: '/career', label: 'Interview prep' },
   { to: '/study-plans', label: 'Study plans' },
   { to: '/cheatsheet', label: 'Cheatsheet' },
   { to: '/visualizers', label: 'Visualizer Lab' },
@@ -191,7 +195,10 @@ function UserMenu() {
             </div>
             {[
               { to: '/dashboard', label: 'Dashboard', icon: BarChart3 },
-              ...(user.role === 'admin' ? [{ to: '/admin/support', label: 'Support inbox', icon: Inbox }] : []),
+              ...(user.role === 'admin' ? [
+                { to: '/admin/support', label: 'Support inbox', icon: Inbox },
+                { to: '/career/study', label: 'Service health & study', icon: BarChart3 },
+              ] : []),
               { to: '/roadmap', label: 'Roadmap', icon: Map },
             ].map(({ to, label, icon: Icon }) => (
               <NavLink
@@ -360,6 +367,7 @@ function AppShell() {
           </AnimatePresence>
         </header>
 
+        {!location.pathname.endsWith('/study')&&<StudyProgress key={location.pathname}/>}
         <main id="main-content" tabIndex={-1} className={isWorkspace ? 'mx-auto max-w-[1600px] px-4 py-4 lg:px-6' : 'mx-auto max-w-7xl px-4 py-6 lg:px-8'}>
           {storageWarning && <p role="alert" className="p-3 text-amber-200">Could not save studio history. Check your browser storage.</p>}
           <AnimatePresence mode="wait">
@@ -386,12 +394,12 @@ function AppShell() {
               </PageFrame>} />
               <Route path="/practice" element={<Navigate to="/problems" replace />} />
               <Route path="/problems" element={<PageFrame><ProblemsPage /></PageFrame>} />
-              <Route path="/problems/:slug" element={<Suspense fallback={<p role="status" className="text-sm text-slate-300">Loading problem…</p>}><ProblemDetailPage /></Suspense>} />
-              <Route path="/study-plans" element={<PageFrame><StudyPlansPage /></PageFrame>} />
-              <Route path="/dashboard" element={<PageFrame><DashboardPage /></PageFrame>} />
+              <Route path="/problems/:slug" element={<Suspense fallback={<p role="status" className="text-sm text-slate-300">Loading problem…</p>}><ProblemDetailPage key={location.pathname}/></Suspense>} />
+              <Route path="/study-plans" element={<PageFrame><Suspense fallback={<p role="status">Loading…</p>}><StudyPlansPage /></Suspense></PageFrame>} />
+              <Route path="/dashboard" element={<PageFrame><Suspense fallback={<p role="status">Loading…</p>}><DashboardPage /></Suspense></PageFrame>} />
               <Route path="/cheatsheet" element={<PageFrame><CheatsheetPage /></PageFrame>} />
               <Route path="/visualizers" element={<PageFrame><VisualizerLabPage /></PageFrame>} />
-              <Route path="/visualizers/sorting" element={<PageFrame><SortingPage /></PageFrame>} />
+              <Route path="/visualizers/sorting" element={<PageFrame><Suspense fallback={<p role="status">Loading…</p>}><SortingPage /></Suspense></PageFrame>} />
               <Route path="/visualizers/sorting/:algorithm" element={<SortingVisualizerPage />} />
               <Route path="/visualizers/searching" element={<PageFrame><SearchingPage /></PageFrame>} />
               <Route path="/visualizers/linked-list" element={<PageFrame><LinkedListVisualizer /></PageFrame>} />
@@ -407,7 +415,8 @@ function AppShell() {
               <Route path="/trees" element={<Navigate to="/visualizers/trees" replace />} />
               <Route path="/graphs" element={<Navigate to="/visualizers/graphs" replace />} />
               <Route path="/modules" element={<Navigate to="/visualizers" replace />} />
-              <Route path="/leaderboard" element={<Navigate to="/dashboard" replace />} />
+              <Route path="/career/:mode?" element={<PageFrame><Suspense fallback={<p role="status">Loading interview prep…</p>}><CareerPage /></Suspense></PageFrame>} />
+              <Route path="/leaderboard" element={<Navigate to="/career/contest" replace />} />
               <Route path="/admin" element={<Navigate to="/dashboard" replace />} />
               <Route path="/auth" element={<PageFrame><AuthPage /></PageFrame>} />
               {sitePages.map(({ to, label }) => (

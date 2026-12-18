@@ -4,7 +4,7 @@ import StudioSummary from '../studio/StudioSummary';
 import { motion } from 'framer-motion';
 import { BarChart3, Bookmark, CheckCircle2, Flame, Map, Target, Trophy, Zap } from 'lucide-react';
 import { apiFetch } from '../config/api';
-import { getStoredSlugs, mergeProblemLists, problemBank, roadmapTracks } from '../data/problemBank';
+import { getStoredSlugs, mergeProblemLists, problemBank, allTracks as roadmapTracks } from '../data/problemBank';
 import { getLearnerSolvedSlugs, getPracticeStreak, hasTracedLesson, readSaved, recentSolves } from '../utils/learningProgress';
 import { arraysLesson } from '../data/guidedLessons';
 import { computeLevel, xpForDifficulty } from '../../../shared/practiceLevels.mjs';
@@ -57,7 +57,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     let alive = true;
-    apiFetch('/problems')
+    apiFetch('/problems?compact=1')
       .then((remote) => {
         if (alive) setProblems(mergeProblemLists(remote));
       })

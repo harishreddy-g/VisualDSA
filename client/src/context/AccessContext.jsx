@@ -7,6 +7,8 @@ import { useToast } from './ToastContext';
 
 const AccessContext = createContext(null);
 const reasons = {
+  career: 'Sign in to practice interviews, join a contest or work with a partner.',
+  practice: 'Sign in to explore your code, get feedback and design tests in the practice lab.',
   submit: 'Signing in submits your code. Close this form to keep editing.',
   assistant: 'Sign in to ask the AI assistant on this page.',
   visualizer: 'Sign in to play this visualization and explore each step.',

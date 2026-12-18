@@ -1,0 +1,59 @@
+.practice-lab {
+  width: min(1100px, 96vw);
+  height: min(780px, 91dvh);
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border-radius: 20px;
+  border: 1px solid #50426f;
+  background: radial-gradient(ellipse at top left, #241941, #100d20 65%);
+  color: #efecff;
+  font-size: .93rem;
+  line-height: 1.55;
+}
+.practice-lab[open] { display: flex; flex-direction: column; }
+.practice-lab::backdrop { background: #050311cc; backdrop-filter: blur(5px); }
+.practice-lab > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 22px; border-bottom: 1px solid var(--line); }
+.practice-lab > header h2 { display: flex; gap: 9px; align-items: center; }
+.practice-lab > header h2 svg, .practice-lab nav svg { color: var(--accent); flex-shrink: 0; }
+.practice-lab .lab-layout { min-height: 0; flex: 1; display: grid; grid-template-columns: 247px minmax(0, 1fr); }
+.practice-lab nav { padding: 18px 12px; border-right: 1px solid var(--line); overflow: auto; }
+.practice-lab nav button { width: 100%; justify-content: start; min-height: 46px; margin: 2px 0; text-align: left; background: transparent; border-color: transparent; }
+.practice-lab nav button[aria-pressed=true] { background: #b987f61c; color: #ecd7ff; border-color: #c48eff60; }
+.practice-lab nav p { margin: 20px 12px 0; }
+dialog.practice-lab nav select.field { display: none; }
+.practice-lab .lab-panel { padding: clamp(18px, 2.5vw, 30px); min-width: 0; overflow-y: auto; overscroll-behavior: contain; }
+.practice-lab .lab-panel h3 { font-size: 1.25rem; letter-spacing: -.025em; }
+.practice-lab .lab-box { padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: #19152c; min-width: 0; }
+.practice-lab .lab-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.practice-lab .lab-box > * + *, .practice-lab details > * + * { margin-top: 10px; }
+.practice-lab .lab-panel p, .practice-lab code, .practice-lab pre { overflow-wrap: anywhere; }
+.practice-lab pre { white-space: pre-wrap; font-size: .84rem; }
+.practice-lab .lab-source { max-height: 180px; overflow: auto; position: relative; background: #0a0816; border-radius: 10px; padding: 8px 0; line-height: 1.7; }
+.practice-lab .lab-source span { display: block; min-height: 1.7em; padding: 0 12px; }
+.practice-lab .lab-source span[aria-current] { background: #633c95; color: white; }
+.practice-lab .lab-source b { display: inline-block; width: 3ch; margin-right: 12px; color: #c7badd; text-align: right; user-select: none; }
+.practice-lab .lab-vars { display: flex; flex-wrap: wrap; gap: 6px; }
+.practice-lab .lab-vars code { background: #2c2546; border-radius: 6px; padding: 4px 8px; font-size: .85rem; }
+.practice-lab button.primary { background: var(--lilac); border-color: transparent; color: var(--on-accent); }
+.practice-lab .lab-actions .field { width: auto; min-width: 0; }
+.practice-lab .field { margin-top: 6px; }
+.practice-lab textarea.field { resize: vertical; }
+.practice-lab .lab-actions > .field { margin: 0; }
+.practice-lab .lab-actions > input.field { flex: 1 1 155px; }
+.practice-lab .lab-actions > input[type="number"] { flex-basis: 118px; }
+.practice-lab .lab-actions > input[aria-label="Replay input in JSON"] { flex-basis: 220px; }
+.practice-lab .lab-feedback { border-left: 3px solid var(--accent); padding-left: 14px; }
+.practice-lab label { display: block; min-width: 0; font-size: .875rem; }
+.practice-lab input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+@media (max-width: 820px) {
+  .practice-lab { width: 96vw; height: 95dvh; border-radius: 14px; }
+  .practice-lab > header { padding: 12px 14px; }
+  .practice-lab .lab-layout { display: flex; flex-direction: column; }
+  .practice-lab nav { overflow: visible; padding: 10px 14px; border: none; border-bottom: 1px solid var(--line); }
+  .practice-lab nav button, .practice-lab nav p { display: none; }
+  dialog.practice-lab nav select.field { display: block; margin: 0; color: var(--accent); font-weight: 600; }
+  .practice-lab .lab-panel { padding: 16px 14px; }
+  .practice-lab .lab-box { padding: 12px; }
+}

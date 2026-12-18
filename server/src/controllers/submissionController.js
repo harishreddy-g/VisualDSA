@@ -23,7 +23,7 @@ export const submitSolution = async (req, res) => {
 
     res.status(201).json({ submission, ...evaluation });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: 'Request failed. Please try again.' });
   }
 };
 
@@ -39,6 +39,6 @@ export const getSubmissions = async (req, res) => {
 
     res.json(submissions);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: 'Request failed. Please try again.' });
   }
 };

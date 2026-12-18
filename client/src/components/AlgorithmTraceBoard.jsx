@@ -19,7 +19,7 @@ function TraceValues({ list }) {
             if (active.length && !removed) color = colors[active[0].color];
             return (
               <li key={index} className="flex min-w-0 items-end gap-1.5">
-                <div className="min-w-8 text-center font-mono">
+                <div className="min-w-8 max-w-full break-all text-center font-mono">
                   <div className="flex min-h-4 flex-wrap justify-center gap-0.5">
                     {active.map(({ label, color }) => <span key={label} className={`rounded border px-0.5 text-[10px] font-bold leading-3 ${colors[color]}`}>{label}</span>)}
                   </div>

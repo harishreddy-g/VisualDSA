@@ -1,3 +1,5 @@
+import { draftKey, useNote, sharedNote } from './notebook';
+import { useRunner } from './useRunner';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useAccess, useVisualizerAction } from '../context/AccessContext';
@@ -15,28 +17,6 @@ import { recordEvent, skills } from './progress';
 
 const show = value => JSON.stringify(value) ?? 'undefined';
 
-function useRunner() {
-  const current = useRef(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  useEffect(() => () => current.current?.abort(), []);
-  async function run(work) {
-    if (current.current) return;
-    const controller = new AbortController();
-    current.current = controller;
-    setBusy(true);
-    setError('');
-    try {
-      await work(controller.signal);
-    } catch (e) {
-      if (!controller.signal.aborted) setError(e.message || 'Unable to run this example.');
-    } finally {
-      current.current = null;
-      if (!controller.signal.aborted) setBusy(false);
-    }
-  }
-  return { busy, run, error };
-}
 
 function Output({ result }) {
   return <div className="flex flex-wrap gap-x-6 gap-y-2 break-all font-mono text-sm">
@@ -108,7 +88,7 @@ function Steps({ slug,input }) {
 export function GuidedExample({ row }) {
   const problem=getLocalProblem(row.slug);
   const [input,setInput]=useState(problem.testCases[0].input);
-  const [raw,setRaw]=useState(show(input));
+  const [raw,setRaw]=useNote(sharedNote(row.slug,'walkthrough'),show(input));
   const [error,setError]=useState('');
   function apply(text) {
     const test=readCase(row.slug,text);
@@ -197,10 +177,10 @@ function Scratchpad({row,puzzle,language,findFirst}) {
   const [replay,setReplay]=useState(null);
   const [checked,setChecked]=useState(null);
   const example=state?.input && !readCase(slug,show(state.input)).error?state.input:problem.testCases[0].input;
-  const [raw,setRaw]=useState(show(puzzle?sample:example));
-  const [code,setCode]=useState(()=>puzzle
+  const [raw,setRaw]=useNote(sharedNote(slug,(puzzle?'puzzle:':'debug:')+language),show(puzzle?sample:example),!!state?.input);
+  const [code,setCode]=useNote(sharedNote(slug,(puzzle?'puzzleCode:':'debugCode:')+language),()=>puzzle
     ? 'function '+problem.functionName+'('+Object.keys(sample).join(', ')+') {\n  '+body.replaceAll('\n','\n  ')+'\n}'
-    : localStorage.getItem('draft:'+slug+':'+language)??editorOptions(problem).starters[language]);
+    : localStorage.getItem(draftKey(slug,language))??editorOptions(problem).starters[language]);
   function clear() { setReplay(null);setChecked(null); }
   function check(find) {
     clear();
@@ -272,7 +252,7 @@ function Variation({item,index,row,retest,language}) {
   const {requireAccess}=useAccess();
   const problem=getLocalProblem(row.slug);
   const [tests]=useState(()=>adaptationCases(row.slug,item,retest,language));
-  const [code,setCode]=useState(()=>{
+  const [code,setCode]=useNote(sharedNote(row.slug,(retest?'retest:':'variation:')+index+':'+language),()=>{
     const args=Object.keys(tests[0].input);
     if (language==='JavaScript') return 'function adapt('+args.join(', ')+') {\n  \n}';
     if (language==='Python') return pythonStarter('adapt',args);

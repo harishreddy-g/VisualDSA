@@ -17,7 +17,7 @@ export const chat = async (req, res) => {
     const result = await chatWithTutor({ messages: safeMessages, context: String(context).slice(0, 16000) });
     res.json(result);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: 'Request failed. Please try again.' });
   }
 };
 
@@ -36,7 +36,7 @@ export const getHint = async (req, res) => {
 
     res.json(result);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: 'Request failed. Please try again.' });
   }
 };
 
@@ -47,6 +47,9 @@ export const getAnalysis = async (req, res) => {
 
     const { code = '', language = 'JavaScript' } = req.body;
 
+    if (typeof code!=='string'||code.length>25000||!problem.languages.includes(language)) {
+      return res.status(400).json({message:'Check your source code and selected language.'});
+    }
     const result = await analyzeComplexity({
       title: problem.title,
       description: problem.description,
@@ -58,6 +61,6 @@ export const getAnalysis = async (req, res) => {
 
     res.json(result);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: 'Request failed. Please try again.' });
   }
 };

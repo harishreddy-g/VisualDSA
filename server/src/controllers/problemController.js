@@ -4,15 +4,18 @@ import { indexProblem, isSolrAvailable, searchProblems } from '../../config/solr
 import { evaluateSubmission, getCuratedProblem, getRunnerLanguages, validSubmissionCode } from '../utils/judge.js';
 import { getPracticeStarters } from '../../../shared/practice/starters.mjs';
 
-const CACHE_KEY = 'problems:all';
+const CACHE_KEY = 'problems:catalog-v2';
 
 export const getProblems = async (req, res) => {
   try {
-    const { q, difficulty, tag } = req.query;
-    const cacheKey = `${CACHE_KEY}:${q || ''}:${difficulty || ''}:${tag || ''}`;
+    const { q, difficulty, tag, compact } = req.query;
+    if ([q,difficulty,tag].some(x=>x!==undefined&&(typeof x!=='string'||x.length>100))) return res.status(400).json({message:'Invalid filters.'});
+    const search = q?.replace(/[.*+?^{}()|[\]\\]/g, '\\$&');
+    const key = CACHE_KEY + (compact==='1'?':list':'');
+    const fields = compact==='1'?'title slug tags difficulty':'-testCases -solution';
 
     if (!q && !difficulty && !tag) {
-      const cached = await cacheGet(CACHE_KEY);
+      const cached = await cacheGet(key);
       if (cached) return res.json(cached);
     }
 
@@ -25,25 +28,25 @@ export const getProblems = async (req, res) => {
 
     if (q && (await isSolrAvailable())) {
       const ids = await searchProblems(q);
-      problems = await Problem.find({ ...query, _id: { $in: ids } }).select('-testCases -solution');
+      problems = await Problem.find({ ...query, _id: { $in: ids } }).select(fields).lean();
     } else {
       if (q) {
         query.$or = [
-          { title: { $regex: q, $options: 'i' } },
-          { description: { $regex: q, $options: 'i' } },
-          { tags: { $regex: q, $options: 'i' } },
+          { title: { $regex: search, $options: 'i' } },
+          { description: { $regex: search, $options: 'i' } },
+          { tags: { $regex: search, $options: 'i' } },
         ];
       }
-      problems = await Problem.find(query).select('-testCases -solution').sort({ createdAt: 1 });
+      problems = await Problem.find(query).select(fields).sort({ createdAt: 1 }).lean();
     }
 
     if (!q && !difficulty && !tag) {
-      await cacheSet(CACHE_KEY, problems);
+      await cacheSet(key, problems);
     }
 
     res.json(problems);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: 'Request failed. Please try again.' });
   }
 };
 
@@ -55,14 +58,14 @@ export const getProblemBySlug = async (req, res) => {
     const starterCode = getPracticeStarters(statement);
     res.json({ ...statement, starterCode, languages: Object.keys(starterCode), runnerLanguages: getRunnerLanguages(problem) });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: 'Request failed. Please try again.' });
   }
 };
 
 export const createProblem = async (req, res) => {
   try {
     const problem = await Problem.create(req.body);
-    await cacheDel(CACHE_KEY);
+    await Promise.all([cacheDel(CACHE_KEY),cacheDel(CACHE_KEY+':list')]);
     await indexProblem(problem);
     res.status(201).json(problem);
   } catch (error) {
@@ -80,6 +83,6 @@ export const runProblem = async (req, res) => {
     const result = await evaluateSubmission({ language, code, problem });
     res.status(result.status === 'Runner Unavailable' ? 503 : 200).json(result);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: 'Request failed. Please try again.' });
   }
 };

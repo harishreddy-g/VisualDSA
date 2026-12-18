@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Bug, Code2, Route, Target } from 'lucide-react';
-import { problemBank, roadmapTracks } from '../data/problemBank';
+import { problemBank, allTracks as roadmapTracks } from '../data/problemBank';
 import { getProblemLesson } from '../data/guidedLessons';
 import { languages } from '../../../shared/practice/signatures.mjs';
 import ContactForm from './ContactForm';
@@ -57,7 +57,10 @@ const guides = {
     sections: [
       ['On this device', 'Your browser can keep code drafts, bookmarks, lesson progress and practice history. It also stores your profile and session token when you sign in. Signing out clears the session and profile. Drafts and practice history may remain on the device. Clearing site data removes local copies, including work that has never synced.'],
       ['Your account and work', 'Account records include your name, email, a hashed password and verification or reset information. We use these to sign you in and help you recover access. Signed-in activity can include saved progress, submissions, code, results and practice history. Other learners can see what you post in discussions.'],
-      ['Services used during practice', 'Online execution sends code and test inputs to the configured Piston runner. Live AI requests use Google Gemini. A question can include recent chat, problem details, language and results. Attaching code or requesting a code review shares that code with the AI service. Keep secrets out of code and chat.'],
+      ['Practice notes', 'Signed-in practice can remember replays, test cases, AI feedback, custom input and interview responses in this browser. Notes are scoped to the account. You can pause saving or clear notes in Interview prep under My plan. Shared devices may retain local data until you clear it.'],
+      ['Interviews and collaboration', 'Answering an AI mock interview question sends the question, your response and current code to Gemini when available. Pair rooms store published code for two hours. Anyone signed in with the invite can read and edit it. Joining a weekly contest shares a random alias and score with signed-in participants. You can leave to remove your entry.'],
+      ['Optional usability study', 'If you choose to submit a response, the service keeps your account ID, completed tasks, elapsed time, difficulty area and rating for 30 days. You can delete your response from the study page. Admins see aggregate results once five students have responded.'],
+      ['Services used during practice', 'Online execution sends code and test inputs to the configured Piston runner. Live AI requests use Google Gemini. A question can include recent chat, problem details, language and results. Attaching code or requesting a code review shares that code with the AI service. In the Practice lab, requesting AI feedback sends your explanation or revision along with your code, language, problem and result. Keep secrets out of code and chat.'],
       ['Email and site delivery', 'The configured email service handles verification and password resets. Your browser may request fonts and editor resources from external providers. Like the web server, these providers receive connection details such as your IP address.'],
       ['Contact messages', 'We store your reply email, topic, message, reference number, dates and request status so admins can review and respond. Marking a message resolved keeps it in the inbox.'],
       ['Your choices', 'You can practice as a guest, skip AI features, or sign out on shared devices. To ask about access, correction or deletion of stored information, contact us using the email associated with your account. Never include a password or verification code.'],

@@ -1,3 +1,7 @@
+import { completeStudyTask } from '../studio/study';
+import { useSearchParams } from 'react-router-dom';
+import { draftKey, useNote, sharedNote, owner } from '../studio/notebook';
+import MockInterview from '../components/MockInterview';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -9,6 +13,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Clock,
+  FlaskConical,
   Code2,
   Lightbulb,
   Loader2,
@@ -23,7 +28,7 @@ import {
 import { apiFetch } from '../config/api';
 import CodeEditor from '../components/CodeEditor';
 import AiAssistant from '../components/AiAssistant';
-import { editorOptions, submissionRoute } from '../utils/attempt';
+import { editorOptions, submissionRoute, compilerGuidance } from '../utils/attempt';
 import { recordEvent } from '../studio/progress';
 import TwoSumInputs from '../components/TwoSumInputs';
 import { useToast } from '../context/ToastContext';
@@ -31,13 +36,14 @@ import { useAccess } from '../context/AccessContext';
 import { arraysLesson, getProblemLesson, stackLesson, twoPointersLesson } from '../data/guidedLessons';
 import { getLocalProblem, getStoredSlugs, mergeProblemData, setStoredSlugs } from '../data/problemBank';
 import { createLocalAnalysis, runJavaScriptLocally } from '../utils/localJudge';
-import { getLearnerSolvedSlugs, mergeSubmissionHistory, readSubmissions, saveOnlineSolve, saveSubmission } from '../utils/learningProgress';
+import { activityKey, getLearnerSolvedSlugs, mergeSubmissionHistory, readSubmissions, saveOnlineSolve, saveSubmission } from '../utils/learningProgress';
 import { evaluateBrackets, isValidBracketInput } from '../utils/brackets';
 import { evaluatePalindrome, isValidPalindromeInput } from '../utils/palindromeTrace';
 import { buildTwoSumCase } from '../utils/twoSumTrace';
 import { binarySearch, parseSearchInput } from '../utils/searchTrace';
 import { palindromeMaxLength } from '../../../shared/validPalindrome.mjs';
 
+const PracticeLab = lazy(() => import('../components/PracticeLab'));
 const SubmissionHelp = lazy(() => import('../components/SubmissionHelp'));
 
 const difficultyStyles = {
@@ -139,6 +145,10 @@ function InterviewTimer({ onExpire }) {
 
 export default function ProblemDetailPage() {
   const { slug } = useParams();
+  const [params,setParams]=useSearchParams();
+  const blind=params.has('blind');
+  const mock=blind&&params.has('mock');
+  const reveal=()=>{setCode(solution);setParams({}, {replace:true});};
   const toast = useToast();
   const { token, requireAccess } = useAccess();
   const [problem, setProblem] = useState(() => getLocalProblem(slug));
@@ -153,18 +163,37 @@ export default function ProblemDetailPage() {
   const splitGrid = useRef(null);
   const execution = useRef(null);
   const [results, setResults] = useState(null);
+  const [labOpen, setLabOpen] = useState(false);
+  const [labLoaded, setLabLoaded] = useState(false);
+  useEffect(() => {
+    if (!token || !results) {
+      setLabOpen(false);
+      setLabLoaded(false);
+    }
+  }, [results, token]);
   const [running, setRunning] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [analysis, setAnalysis] = useState(null);
+  const previousOwner=useRef(owner());
+  useEffect(()=>{
+    if(previousOwner.current!==owner()&&previousOwner.current!=='guest'){
+      execution.current?.abort();
+      setCode(null);
+      setAnalysis(null);
+      setResults(null);
+      setActiveTab('description');
+    }
+    previousOwner.current=owner();
+  },[token]);
   const [analysisLoading, setAnalysisLoading] = useState(false);
   const [hintCount, setHintCount] = useState(1);
   const [submissions, setSubmissions] = useState(() => readSubmissions(slug));
   const [bookmarks, setBookmarks] = useState(() => getStoredSlugs('bookmarks'));
   const [testMode, setTestMode] = useState('samples');
   const stringTest = stringCustomTests[slug];
-  const [customInput, setCustomInput] = useState(stringTest?.initialValue || '');
-  const [customNumbers, setCustomNumbers] = useState(() => ({ numbers: slug === 'binary-search' ? '-1, 0, 3, 5, 9, 12' : '2, 7, 11, 15', target: '9' }));
-  const [customJson, setCustomJson] = useState(() => JSON.stringify(getLocalProblem(slug)?.testCases?.[0]?.input || {}));
+  const [customInput, setCustomInput] = useNote(sharedNote(slug,'customInput'), stringTest?.initialValue || '');
+  const [customNumbers, setCustomNumbers] = useNote(sharedNote(slug,'customNumbers'), () => ({ numbers: slug === 'binary-search' ? '-1, 0, 3, 5, 9, 12' : '2, 7, 11, 15', target: '9' }));
+  const [customJson, setCustomJson] = useNote(sharedNote(slug,'customJson'), () => JSON.stringify(getLocalProblem(slug)?.testCases?.[0]?.input || {}));
   const [inputError, setInputError] = useState('');
   const [browserSubmission, setBrowserSubmission] = useState(false);
 
@@ -172,7 +201,8 @@ export default function ProblemDetailPage() {
   const onlineLanguages = runners || problem?.runnerLanguages || [];
   const { choices: languages, starters } = useMemo(() => editorOptions(problem), [problem]);
   const currentLanguage = languages.includes(language) ? language : languages[0] || language;
-  const solution = currentLanguage === language && code !== null ? code : localStorage.getItem(`draft:${slug}:${currentLanguage}`) ?? starters[currentLanguage] ?? '';
+  const legacyDraft = !token && !blind ? localStorage.getItem('draft:'+slug+':'+currentLanguage) : null;
+  const solution = currentLanguage === language && code !== null ? code : localStorage.getItem(draftKey(slug,currentLanguage)+(blind?':blind':'')) ?? legacyDraft ?? starters[currentLanguage] ?? '';
   const busy = running || submitting;
   const lesson = getProblemLesson(slug);
   const isTwoSum = slug === arraysLesson.problemSlug;
@@ -186,10 +216,15 @@ export default function ProblemDetailPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    apiFetch('/practice/languages', { signal: controller.signal }).then(data => {
-      if (Array.isArray(data.languages)) setRunners(data.languages);
-    }).catch(() => { if (!controller.signal.aborted) setRunners([]); });
-    return () => controller.abort();
+    function refresh() {
+      apiFetch('/practice/languages', { signal: controller.signal }).then(data => {
+        if (Array.isArray(data.languages)) setRunners(data.languages);
+      }).catch(() => { if (!controller.signal.aborted) setRunners([]); });
+    }
+    refresh();
+    window.addEventListener('online',refresh);
+    const timer=setInterval(()=>{if(!document.hidden)refresh();},60000);
+    return () => {clearInterval(timer);window.removeEventListener('online',refresh);controller.abort();};
   }, []);
 
   useEffect(() => {
@@ -223,7 +258,7 @@ export default function ProblemDetailPage() {
     apiFetch(`/problems/${slug}/submissions`, { signal: controller.signal }).then((entries) => {
       if (controller.signal.aborted || token !== localStorage.getItem('token') || !Array.isArray(entries)) return;
       const online = entries.map((entry) => ({ ...entry, source: 'api' }));
-      setSubmissions((current) => mergeSubmissionHistory(current, online, readSubmissions(slug)));
+      setSubmissions(current=>mergeSubmissionHistory(current.filter(s=>s.source==='api'),online,readSubmissions(slug)));
     }).catch(() => {});
     return () => controller.abort();
   }, [problem?._id, slug, token]);
@@ -231,7 +266,8 @@ export default function ProblemDetailPage() {
   function changeCode(value) {
     if (language !== currentLanguage) setLanguage(currentLanguage);
     setCode(value);
-    localStorage.setItem(`draft:${slug}:${currentLanguage}`, value);
+    try {localStorage.setItem(draftKey(slug,currentLanguage)+(blind?':blind':''),value);}
+    catch {toast.warning('Storage is full. Keep a copy before leaving.');}
   }
 
   const toggleBookmark = () => {
@@ -250,6 +286,10 @@ export default function ProblemDetailPage() {
 
   const runCode = async ({ submit = false, practice = browserSubmission } = {}) => {
     if (!problem || execution.current || !solution.trim() || !languages.length) return;
+    if (submit && !blind) {
+      try { localStorage.setItem(draftKey(slug,currentLanguage),solution); }
+      catch { toast.warning('Storage is full. Keep a copy before leaving.'); }
+    }
     const custom = !submit && canUseCustom && testMode === 'custom';
     setInputError('');
     const controller = new AbortController();
@@ -315,18 +355,15 @@ export default function ProblemDetailPage() {
         const testCases = custom ? [customCase]
           : submit ? [...localTests] : localTests.slice(0, problem.sampleCount);
         if (submit) {
-          const { edgeCase } = await import('../studio/edgeCases');
-          const extra = edgeCase(problem);
-          if (extra) testCases.push(extra);
-          else if (lesson) {
-            const { practiceCases } = await import('../studio/challenges');
-            for (const item of practiceCases(slug)) {
-              if (!testCases.some(test => JSON.stringify(test.input) === JSON.stringify(item.input))) testCases.push(item);
+          const { generatedCases } = await import('../studio/explore');
+          if (getLocalProblem(slug)) {
+            for(const test of generatedCases(slug,()=>0.42)){
+              if(!testCases.some(item=>JSON.stringify(item.input)===JSON.stringify(test.input)))testCases.push(test);
             }
           }
         }
         data = await runJavaScriptLocally(solution, problem.functionName, testCases, { compare: problem.comparison, signal: controller.signal });
-        failure = data.results?.slice(0, problem.sampleCount ?? 2).find(item => !item.passed);
+        failure = data.results?.find(item => !item.passed);
         if (submit && data.results.length) {
           const passed = data.results.filter((result) => result.passed).length;
           data.message = `${passed} of ${data.results.length} practice checks passed on this device.`;
@@ -339,6 +376,7 @@ export default function ProblemDetailPage() {
       }
 
       if (controller.signal.aborted || submissionToken !== localStorage.getItem('token')) return;
+      if (!submit && !custom && data.status!=='Runner Unavailable') completeStudyTask('run');
       const kind = submit ? 'submission' : custom ? 'custom' : 'samples';
       setResults({ ...data, kind, code: solution, language: currentLanguage, elapsed: Math.round(performance.now() - started),
         failure: failure || data.results?.find(item => !item.passed), canRetryInBrowser: canRetryInBrowser && data.status === 'Runner Unavailable' });
@@ -352,7 +390,7 @@ export default function ProblemDetailPage() {
         };
         if (entry.source === 'local') saveSubmission(slug, entry);
         if (entry.status === 'Accepted') {
-          if (entry.source === 'local') setStoredSlugs('solvedProblems', [...getStoredSlugs('solvedProblems'), slug]);
+          if (entry.source === 'local') setStoredSlugs(activityKey('solvedProblems'), [...getStoredSlugs(activityKey('solvedProblems')), slug]);
           else saveOnlineSolve(slug, entry.createdAt);
         }
         setSubmissions((current) => mergeSubmissionHistory([entry], current));
@@ -370,7 +408,7 @@ export default function ProblemDetailPage() {
       }
       const message = ['Failed to fetch', 'Request failed'].includes(error.message)
         ? 'Could not reach the compiler. Check the API connection or try JavaScript browser practice.' : error.message;
-      if (!controller.signal.aborted) setResults({ status: 'Runner Unavailable', message, kind: submit ? 'submission' : 'samples', results: [], canRetryInBrowser });
+      if (!controller.signal.aborted) setResults({ status: 'Runner Unavailable', message, language: currentLanguage, code: solution, kind: submit ? 'submission' : 'samples', results: [], canRetryInBrowser });
     } finally {
       if (!controller.signal.aborted) setBusy(false);
       execution.current = null;
@@ -386,7 +424,7 @@ export default function ProblemDetailPage() {
         method: 'POST',
         body: JSON.stringify({ code: solution, language: currentLanguage }),
       });
-      setAnalysis(remote);
+      setAnalysis(remote?.source==='gemini'?remote:createLocalAnalysis(problem));
     } catch (error) {
       if (error.status === 401) return requireAccess('assistant', analyzeCode);
       setAnalysis(createLocalAnalysis(problem));
@@ -440,6 +478,10 @@ export default function ProblemDetailPage() {
   ];
 
   return (
+    <>
+    {mock&&<div className="mb-4">{token?<MockInterview key={currentLanguage} problem={problem} language={currentLanguage} code={solution} attempt={results} finish={reveal}/>:
+      <button className="career-action" onClick={()=>requireAccess('career',()=>{})}>Sign in for the mock interview</button>}</div>}
+    {params.has('contest')&&<Link className="mb-3 block text-cyan-200" to="/career/contest">← Weekly contest · Only online submissions count</Link>}
     <section className="min-h-[calc(100vh-6rem)] overflow-clip rounded-lg border border-slate-800 bg-slate-950">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-950 px-4 py-3">
         <div className="flex min-w-0 items-center gap-3">
@@ -448,27 +490,28 @@ export default function ProblemDetailPage() {
           </Link>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="truncate text-base font-bold text-white">{problem.title}</h1>
-              {isSolved && <span className="flex items-center gap-1 text-xs text-emerald-300"><CheckCircle2 size={15} /> Solved</span>}
+              <h1 className="truncate text-base font-bold text-white">{blind?'Blind practice':problem.title}</h1>
+              {!blind && isSolved && <span className="flex items-center gap-1 text-xs text-emerald-300"><CheckCircle2 size={15} /> Solved</span>}
               <button onClick={toggleBookmark} aria-label="Bookmark problem" aria-pressed={isBookmarked} className="grid h-8 w-8 shrink-0 place-items-center rounded text-slate-400 hover:text-amber-300">
                 {isBookmarked ? <BookmarkCheck size={15} className="text-amber-300" /> : <Bookmark size={15} />}
               </button>
             </div>
-            <div className="mt-1 flex flex-wrap items-center gap-2">
+            {!blind&&<div className="mt-1 flex flex-wrap items-center gap-2">
               <span className={`rounded-md border px-2 py-0.5 text-xs font-bold ${difficultyStyles[problem.difficulty]}`}>{problem.difficulty}</span>
               <span className="text-xs text-slate-500">{problem.track || problem.pattern}</span>
-            </div>
+            </div>}
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {blind?<button className="min-h-10 text-cyan-200" onClick={reveal}>Reveal & end blind mode</button>:<>
           {!lesson && getLocalProblem(slug) && <Link className="text-sm text-cyan-200" to={'/studio/learn/'+slug}>Step through an example →</Link>}
           {lesson && <Link to={lesson.path} className="min-h-9 rounded-lg border border-slate-700 px-3 py-2 text-sm font-semibold text-cyan-200 hover:bg-slate-900">{lesson.label}</Link>}
           <div className="hidden sm:block"><InterviewTimer onExpire={onTimerExpire} /></div>
           <button onClick={() => { setMobilePane('problem'); setActiveTab('hints'); }} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 text-sm font-semibold text-cyan-200">
             <Sparkles size={14} />
             Hint
-          </button>
+          </button></>}
         </div>
       </div>
 
@@ -482,7 +525,7 @@ export default function ProblemDetailPage() {
         <div id="workspace-problem" className={`${mobilePane === 'problem' ? 'block' : 'hidden'} min-w-0 border-b border-slate-800 bg-slate-900/50 lg:block lg:max-h-[calc(100vh-9rem)] lg:overflow-y-auto lg:border-b-0`}>
           <div className="sticky top-0 z-10 border-b border-slate-800 bg-slate-950/95 p-2 backdrop-blur">
             <div className="flex flex-wrap gap-1 rounded-lg border border-slate-800 bg-slate-950 p-1">
-              {tabs.map((tab) => (
+              {tabs.filter(tab=>!blind||tab.id==='description').map((tab) => (
                 <button
                   key={tab.id}
                   aria-pressed={activeTab === tab.id}
@@ -502,12 +545,14 @@ export default function ProblemDetailPage() {
               {activeTab === 'description' && (
                 <motion.div key="description" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                   <div className="mb-4 flex flex-wrap gap-2">
-                    {(problem.tags || []).map((tag) => (
+                    {!blind&&(problem.tags || []).map((tag) => (
                       <Link key={tag} to={`/problems?tag=${encodeURIComponent(tag)}`} className="rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-slate-300 hover:text-cyan-200">
                         {tag}
                       </Link>
                     ))}
                   </div>
+                  {!blind && problem.baseSlug && problem.baseSlug!==slug &&
+                    <Link to={'/problems/'+problem.baseSlug} className="mb-4 block text-sm text-cyan-200">Learn the base problem first · {getLocalProblem(problem.baseSlug)?.title} →</Link>}
                   {renderDescription(problem.description)}
                   {(problem.examples || []).map((example, index) => (
                     <div key={index} className="mb-4 overflow-hidden rounded-lg border border-slate-800 bg-slate-950">
@@ -515,7 +560,7 @@ export default function ProblemDetailPage() {
                       <div className="space-y-2 break-words p-4 font-mono text-sm">
                         <p><span className="text-slate-500">Input: </span><span className="text-slate-200">{example.input}</span></p>
                         <p><span className="text-slate-500">Output: </span><span className="text-emerald-300">{example.output}</span></p>
-                        {example.explanation && <p className="text-xs leading-5 text-slate-500">Explanation: {example.explanation}</p>}
+                        {!blind && example.explanation && <p className="text-xs leading-5 text-slate-500">Explanation: {example.explanation}</p>}
                       </div>
                     </div>
                   ))}
@@ -541,12 +586,13 @@ export default function ProblemDetailPage() {
                     </div>
                   ) : (
                     <>
+                      {analysis&&<p className="text-sm text-violet-200">{analysis.source==='gemini'?'AI estimate · verify the assumptions':'Offline study guide · live code review unavailable'}</p>}
                       <div className="rounded-lg border border-slate-800 bg-slate-950 p-4">
                         <div className="mb-3 flex items-center gap-2 text-sm font-bold text-white">
                           <Lightbulb size={15} className="text-amber-300" />
                           {problem.approach?.title || analysis?.approaches?.[0]?.name || 'Recommended approach'}
                         </div>
-                        <p className="text-sm leading-6 text-slate-300">{analysis?.explanation || problem.approach?.explanation || 'Use the problem pattern to choose the right data structure.'}</p>
+                        <p className="text-sm leading-6 text-slate-300">{analysis?.explanation || problem.approach?.explanation || problem.hints?.join(' ') || 'Use the problem pattern to choose the right data structure.'}</p>
                       </div>
                       <div className="grid gap-3 sm:grid-cols-2">
                         {[
@@ -555,7 +601,7 @@ export default function ProblemDetailPage() {
                         ].map(([label, value]) => (
                           <div key={label} className="rounded-lg border border-slate-800 bg-slate-950 p-4">
                             <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">{label}</p>
-                            <span className={`rounded-md border px-3 py-1.5 font-mono text-lg font-black ${complexityClass(value)}`}>{value || 'O(?)'}</span>
+                            <span className={`rounded-md border px-3 py-1.5 font-mono text-lg font-black ${complexityClass(value)}`}>{!value || value==='O(?)' ? 'Unverified' : value}</span>
                           </div>
                         ))}
                       </div>
@@ -678,6 +724,13 @@ export default function ProblemDetailPage() {
           <div id="workspace-results" className={`${mobilePane === 'results' ? 'block' : 'hidden'} border-t border-slate-800 bg-slate-950 lg:block`}>
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-2.5" aria-live="polite">
               <h2 className="text-sm font-bold text-white">{results?.kind === 'submission' || submitting ? 'Submission result' : 'Test results'}</h2>
+              {!blind && results?.code && getLocalProblem(slug) && (
+                <button className="inline-flex items-center gap-2 rounded-lg border border-cyan-400/40 bg-cyan-400/10 px-3 py-2 text-sm font-semibold text-cyan-200 hover:bg-cyan-400/20"
+                  aria-haspopup="dialog" title="Debug, check invariants, explain your approach, improve code or design tests"
+                  onClick={() => requireAccess('practice', () => { setLabLoaded(true); setLabOpen(true); })}>
+                  <FlaskConical size={16} /> Practice lab
+                </button>
+              )}
               {results?.status && (
                 <span className={`flex items-center gap-1.5 text-sm font-bold ${statusStyles[results.status] || 'text-slate-300'}`}>
                   {results.status === 'Accepted' ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
@@ -686,7 +739,18 @@ export default function ProblemDetailPage() {
                 </span>
               )}
             </div>
-            {results?.kind === 'submission' && results.status !== 'Runner Unavailable' && (
+            {labLoaded && token && results?.code && <Suspense fallback={<p role="status" className="p-3">Opening practice lab...</p>}>
+              <PracticeLab open={labOpen} close={() => setLabOpen(false)} problem={getLocalProblem(slug)}
+                attempt={results} changed={solution !== results.code} apply={next => {
+                  if (solution !== results.code || currentLanguage !== results.language) return;
+                  changeCode(next);
+                  setLabOpen(false);
+                  setMobilePane('code');
+                  requestAnimationFrame(() => document.getElementById('workspace-code')?.scrollIntoView({ block: 'center' }));
+                }} />
+            </Suspense>}
+            {blind&&results?.kind==='submission'&&<button className="p-3 text-cyan-200" onClick={reveal}>Finish and see feedback →</button>}
+            {!blind&&results?.kind === 'submission' && results.status !== 'Runner Unavailable' && (
               <Suspense fallback={<p className="p-3">Preparing feedback…</p>}>
                 <SubmissionHelp problem={problem} attempt={results} changed={solution !== results.code}
                   ask={text => setTutorRequest({ text })} edit={() => {
@@ -725,7 +789,8 @@ export default function ProblemDetailPage() {
               {busy && <p className="text-sm text-slate-300">{submitting ? 'Checking your submission…' : 'Running tests…'}</p>}
               {!results && !busy && <p className="text-sm text-slate-400">Run examples first. Submit for feedback on bugs and performance.</p>}
               {results?.message && (results.kind !== 'submission' || results.status === 'Runner Unavailable') && <p className="mb-3 text-sm text-slate-300">{results.message}</p>}
-              {results?.diagnostic && results.kind !== 'submission' && <pre className="whitespace-pre-wrap break-all text-xs text-rose-300">{results.diagnostic}</pre>}
+              {results?.status==='Compile Error'&&<p className="mb-2 text-sm text-amber-200">{compilerGuidance(results.language,results.diagnostic,problem.functionName)}</p>}
+              {results?.diagnostic && (blind || results.kind !== 'submission') && <pre className="whitespace-pre-wrap break-all text-xs text-rose-300">{results.diagnostic}</pre>}
               {results?.canRetryInBrowser && (
                 <button type="button" onClick={() => executeCode({ submit: true, practice: true })} disabled={busy || !useBrowserRunner || !solution.trim()} className="min-h-10 rounded-lg border border-slate-700 px-3 text-sm font-semibold text-cyan-200 hover:bg-slate-900 disabled:opacity-50">
                   Submit on this device
@@ -750,8 +815,9 @@ export default function ProblemDetailPage() {
           </div>
         </div>
       </div>
-      <AiAssistant key={currentLanguage} request={tutorRequest} problem={problem} language={currentLanguage} draft={solution}
-        attempt={results?.kind === 'submission' && results.code ? results : null} />
+      {!blind&&<AiAssistant key={currentLanguage} request={tutorRequest} problem={problem} language={currentLanguage} draft={solution}
+        attempt={results?.kind === 'submission' && results.code ? results : null} />}
     </section>
+    </>
   );
 }

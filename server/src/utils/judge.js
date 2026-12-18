@@ -1,3 +1,7 @@
+import { regressionChecks } from './regressionChecks.js';
+import { reserve, failure } from './operations.js';
+import { appliedPractice, evaluateApplied } from '../../../shared/practice/applied.mjs';
+import { validReplayEdit } from '../../../shared/replayEdit.mjs';
 import { instrumentNative, readSnapshots } from './trace.js';
 import { validParentheses } from '../../../shared/validParentheses.mjs';
 import { twoSum } from '../../../shared/twoSum.mjs';
@@ -86,6 +90,9 @@ const extraGradingCases = {
   'binary-search': [
     { input: { nums: [-9, -4, 0, 2, 6, 11], target: -9 }, expected: 0 },
     { input: { nums: [3, 5, 7, 11], target: 11 }, expected: 3 },
+    // Exercise both immediate neighbors of a midpoint on a shrinking interval.
+    { input: { nums: [-6, -2, 7], target: 7 }, expected: 2 },
+    { input: { nums: [-6, -2, 7], target: -6 }, expected: 0 },
     { input: { nums: [0], target: -1 }, expected: -1 },
     { input: { nums: [0], target: 0 }, expected: 0 },
     { input: { nums: [-8, 0, 2, 9], target: 1 }, expected: -1 },
@@ -101,7 +108,12 @@ const extraGradingCases = {
   'minimum-bracket-insertions': [{ input: { s: ')()((' }, expected: 3 }, { input: { s: '())(()' }, expected: 2 }],
 };
 
+const appliedChecks = [[8,7,6,5,4,31],[8,7,6,5,4,8,7,6,5,4],[0],[31],[1,0],[1,2,3],[0,0,0,0],[4,3,4,3,2,1],[31,16,8,4,2,1],[3,2,1,0,3,0,2],[0,31,0,31,0,31,4,0],[1,1,1,1,1,1,1,1,1,1,1,1],[4,2,0,8,16,11,5,31,3,9,2,7]];
 const curatedProblems = new Map([
+  ...appliedPractice.map(definition => [definition.slug, {
+    definition,
+    gradingCases: [...definition.publicCases, ...appliedChecks.map(nums=>({input:{nums},expected:evaluateApplied(definition.slug, nums)}))],
+  }]),
   [validParentheses.slug, { definition: validParentheses, gradingCases: bracketGradingCases }],
   [twoSum.slug, { definition: twoSum, gradingCases: twoSumGradingCases }],
   [validPalindrome.slug, { definition: validPalindrome, gradingCases: palindromeGradingCases }],
@@ -119,6 +131,15 @@ const curatedProblems = new Map([
   }]),
 ]);
 
+for (const [slug, cases] of Object.entries(regressionChecks)) {
+  const suite = curatedProblems.get(slug)?.gradingCases;
+  if (!suite) continue;
+  const used = new Set(suite.map(test => JSON.stringify(test.input)));
+  for (const [input, expected] of cases) {
+    if (!used.has(JSON.stringify(input))) suite.push({input,expected});
+  }
+}
+
 export function getCuratedProblem(slug) {
   return curatedProblems.get(slug)?.definition;
 }
@@ -133,7 +154,11 @@ const verdictMessages = {
 };
 
 let activeRuns = 0;
-const maxConcurrentRuns = 4;
+const maxConcurrentRuns = () => Math.min(32, Math.max(1, Math.floor(Number(process.env.RUNNER_CONCURRENCY) || 4)));
+function unavailable(message) {
+  failure('runner');
+  return { ...verdict('Runner Unavailable'), message };
+}
 
 export function getRunnerLanguages(problem) {
   if (!process.env.PISTON_EXECUTE_URL) return [];
@@ -180,17 +205,31 @@ def snapshot(frame, event, arg):
         return
     if event == 'line' and snapshot.left > 0:
         values = []
-        for k,v in list(frame.f_locals.items())[:16]:
+        editable = []
+        local = frame.f_locals
+        edit = data.get('edit')
+        if edit and snapshot.step == edit['step'] and type(local.get(edit['name'])) is int:
+            local[edit['name']] = edit['value']
+        snapshot.step += 1
+        for k,v in list(local.items())[:16]:
             if k.startswith('__'): continue
+            if type(v) is int: editable.append(k)
             try:
                 values.append(k+'='+json.dumps(v, separators=(',', ':'))[:96])
             except Exception:
                 continue
+        cursor, depth = frame, 0
+        while cursor and cursor.f_code.co_filename == 'solution.py':
+            depth += 1
+            cursor = cursor.f_back
+        values.append('@depth='+str(depth))
+        if editable: values.append('@edit='+','.join(editable))
         msg = '@vdstep:'+str(frame.f_lineno)+'\\t'+'\\t'.join(values)
         snapshot.left -= len(msg)+1
         if snapshot.left >= 0: print(msg, file=sys.stderr, flush=True)
     return snapshot
 snapshot.left = 7200
+snapshot.step = 0
 data = json.load(sys.stdin)
 try:
     program = compile(data['code'], 'solution.py', 'exec')
@@ -220,27 +259,32 @@ function matches(slug, actual, expected) {
   return JSON.stringify(actual) === JSON.stringify(expected);
 }
 
-export async function evaluateSubmission({ language, code, problem, submit = false, probes, trace=false, measure=false, adaptation }) {
+export async function evaluateSubmission({ language, code, problem, submit = false, probes, trace=false, measure=false, adaptation, edit }) {
   const curated = curatedProblems.get(problem.slug);
   const original = curated?.definition || problem;
   trace = !submit && !adaptation && trace && probes?.length===1;
+  if (edit !== undefined && (!trace || !validReplayEdit(edit) || language === 'JavaScript')) {
+    throw Error('Invalid replay edit.');
+  }
   measure = !submit && !trace && !!probes && measure;
   const definition = !submit && probes && adaptation ? { ...original, functionName:'adapt', adaptation } : original;
   const { functionName, slug } = definition;
   const testCases = !submit && probes ? probes : curated
     ? (submit ? curated.gradingCases : definition.publicCases)
-    : (submit ? problem.testCases : problem.testCases?.slice(0, 2));
+    : (submit ? [...(problem.testCases || []), ...(regressionChecks[problem.slug] || []).map(([input,expected])=>({input,expected}))] : problem.testCases?.slice(0, 2));
 
   if (!getRunnerLanguages(problem).includes(language) || !testCases?.length
       || !validSubmissionCode(code) || !/^[$A-Z_a-z][$\w]*$/.test(functionName || '')
-      || activeRuns >= maxConcurrentRuns) return verdict('Runner Unavailable');
+      ) return unavailable('This language is offline or the request is incomplete. Check the language and try again.');
 
   const runtime = runtimes[language];
   const mutatesInput = !definition.adaptation && slug === 'reverse-string';
-  if (trace && compiled.includes(language)) code=await instrumentNative(language,code,functionName);
+  if (trace && compiled.includes(language)) code=await instrumentNative(language,code,functionName,edit);
   const native = compiled.includes(language) ? nativeRequest(language, definition, code, testCases, measure) : null;
   const content = native?.content ?? (language === 'JavaScript' ? executeJavaScript(functionName, mutatesInput, measure) : executePython(functionName, mutatesInput, trace, measure));
   let run, compilation;
+  if (activeRuns >= maxConcurrentRuns()) return unavailable('All compilers are busy. Wait a few seconds and run again.');
+  if (!reserve('runner')) return unavailable('The daily execution budget is used up. Browser practice is still available for JavaScript.');
   activeRuns += 1;
   try {
     const response = await fetch(process.env.PISTON_EXECUTE_URL, {
@@ -252,15 +296,15 @@ export async function evaluateSubmission({ language, code, problem, submit = fal
         language: installed?.[language]?.name || runtime.name,
         version: installed?.[language]?.version || process.env[runtime.versionKey],
         files: [{ name: runtime.filename, content }],
-        stdin: native?.stdin ?? JSON.stringify({ code, inputs: testCases.map(({ input }) => Object.values(input)) }),
+        stdin: native?.stdin ?? JSON.stringify({ code, edit, inputs: testCases.map(({ input }) => Object.values(input)) }),
         run_timeout: language === 'Java' ? 3000 : 2000,
         run_memory_limit: (language === 'Java' || language === 'C#' ? 512 : 128) * 1024 * 1024,
       }),
     });
-    if (!response.ok) return verdict('Runner Unavailable');
+    if (!response.ok) return unavailable('The compiler service could not accept the job. Try again shortly.');
     ({ run, compile: compilation } = await response.json());
-  } catch {
-    return verdict('Runner Unavailable');
+  } catch (error) {
+    return unavailable(error.name === 'TimeoutError' ? 'The compiler did not respond in time. Please retry.' : 'The compiler service could not be reached. Please retry.');
   } finally {
     activeRuns -= 1;
   }

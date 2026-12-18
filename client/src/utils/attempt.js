@@ -63,3 +63,15 @@ export function tutorFallback(question, { problem, attempt } = {}) {
   return problem?.hints?.[0] || problem?.approach?.explanation ||
     'Open a problem to get a specific hint. You can also ask about binary search, stacks, queues, Two Sum or time complexity.';
 }
+
+// Actionable hints supplement the exact compiler output.
+export function compilerGuidance(language,diagnostic='',name) {
+  const text=String(diagnostic);
+  if(/indent|inconsistent use of tabs/i.test(text)) return 'Use consistent indentation inside each Python block. Avoid mixing tabs and spaces.';
+  if(/missing return|not all code paths return|control reaches end/i.test(text)) return 'Check the last branch. Every path must return a value of the declared type.';
+  if(/cannot find symbol|undeclared|not declared|does not exist in the current context/i.test(text)) return 'Check the spelling and scope of the first unknown name. The runner calls '+name+'.';
+  if(/incompatible types|cannot convert|no matching function|invalid conversion/i.test(text)) return 'Compare the argument and return types with the '+language+' starter, including array and element types.';
+  if(/unexpected end|never closed|unterminated|end of input/i.test(text)) return 'Check the matching quotes, parentheses and braces before the reported location.';
+  if(/expected|unexpected token/i.test(text)) return 'Look just before the first reported token for a missing delimiter or operator.';
+  return 'Compare your '+language+' function with the '+name+' starter. Fix the first reported error and run the examples again.';
+}

@@ -1,3 +1,4 @@
+import { appliedPractice, appliedTracks } from '../../../shared/practice/applied.mjs';
 import { additionalExercises } from '../../../shared/additionalExercises.mjs';
 import { bestTimeToBuyAndSellStock, containsDuplicate, validAnagram } from '../../../shared/foundationExercises.mjs';
 import { validParentheses } from '../../../shared/validParentheses.mjs';
@@ -200,7 +201,7 @@ export const problemBank = [
     track: ['Dynamic Programming', 'Arrays & Hashing', 'Two Pointers', 'Tries'][index],
     hints: [['Keep the previous two terms.'], ['Equal values cancel under XOR.'], ['Swap the outermost pair first.'], ['Shorten the prefix until every word starts with it.']][index],
   })),
-  ...expandedPractice.map((problem) => ({ ...problem, testCases: problem.publicCases, sampleCount: problem.publicCases.length })),
+  ...[...expandedPractice, ...appliedPractice].map((problem) => ({ ...problem, testCases: problem.publicCases, sampleCount: problem.publicCases.length })),
 ];
 
 export const roadmapTracks = [
@@ -210,7 +211,7 @@ export const roadmapTracks = [
     description: 'Learn counting, lookup tables, and constant-time membership checks.',
     tags: ['Array', 'Hash Table', 'String'],
     lesson: arraysLesson.path,
-    problemSlugs: [arraysLesson.problemSlug, 'contains-duplicate', 'single-number', 'single-number', 'single-number', 'single-number', 'valid-anagram'],
+    problemSlugs: [arraysLesson.problemSlug, 'contains-duplicate', 'single-number', 'valid-anagram'],
   },
   {
     id: twoPointersLesson.id,
@@ -302,6 +303,8 @@ export const roadmapTracks = [
   ...track,
   problemSlugs: [...track.problemSlugs, ...expandedPractice.filter((problem) => problem.track === track.title).map(({ slug }) => slug)],
 }));
+
+export const allTracks = [...roadmapTracks, ...appliedTracks];
 
 const localBySlug = new Map(problemBank.map((problem) => [problem.slug, problem]));
 

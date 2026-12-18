@@ -6,22 +6,33 @@ export function instrument(code) {
   if (code.length > 24000 || code.includes('__studioCapture')) throw new Error('Replay requires a smaller function without the reserved name __studioCapture.');
   const tree = parse(code, { strictMode: true });
   const changes = [];
-  function names(pattern, scope) {
+  function names(pattern, scope, writable = true) {
     if (!pattern) return;
-    if (pattern.type === 'Identifier') scope.add(pattern.name);
-    if (pattern.type === 'VariableDeclaration') pattern.declarations.forEach(d => names(d.id, scope));
-    if (pattern.type === 'ArrayPattern') pattern.elements.forEach(e => names(e, scope));
-    if (pattern.type === 'ObjectPattern') pattern.properties.forEach(p => names(p.value, scope));
-    if (pattern.type === 'AssignmentPattern') names(pattern.left, scope);
+    if (pattern.type === 'Identifier') scope.set(pattern.name, writable);
+    if (pattern.type === 'VariableDeclaration') pattern.declarations.forEach(d => names(d.id, scope, pattern.kind !== 'const'));
+    if (pattern.type === 'ArrayPattern') pattern.elements.forEach(e => names(e, scope, writable));
+    if (pattern.type === 'ObjectPattern') pattern.properties.forEach(p => names(p.value, scope, writable));
+    if (pattern.type === 'AssignmentPattern') names(pattern.left, scope, writable);
+  }
+  function capture(line, scope) {
+    const keys = [...scope.keys()].slice(-16);
+    const writes = keys.filter(k => scope.get(k)).map(k => JSON.stringify(k) + ':function(){' + k + '=arguments[0]}');
+    const reads = keys.map(k => JSON.stringify(k) + ':()=>' + k);
+    return '__studioCapture(' + line + ',{' + reads.join(',') + '},{' + writes.join(',') + '})';
   }
   function probe(offset, line, scope) {
-    const reads = [...scope].slice(-16).map(k => JSON.stringify(k) + ':()=>' + k);
-    changes.push([offset, ';__studioCapture(' + line + ',{' + reads.join(',') + '});']);
+    changes.push([offset, ';' + capture(line, scope) + ';']);
   }
   function visit(node, outer) {
     if (!node?.type) return;
-    const scope = new Set(outer);
+    const scope = new Map(outer);
     node.params?.forEach(p => names(p, scope));
+    if (node.params && node.body?.type === 'BlockStatement' && !node.async && !node.generator) {
+      visit(node.body,scope);
+      changes.push([node.body.end-1,'}finally{__studioCapture.depth--;}']);
+      changes.unshift([node.body.directives?.at(-1)?.end ?? node.body.start+1,';__studioCapture.depth=(__studioCapture.depth||0)+1;try{']);
+      return;
+    }
     if (node.type.startsWith('For')) names(node.init || node.left, scope);
     if (node.type === 'BlockStatement') {
       for (const item of node.body) {
@@ -32,15 +43,31 @@ export function instrument(code) {
       probe(node.end - 1, node.loc.end.line, scope);
       return;
     }
+    // Preserve the condition / loop around a single statement. The snapshot
+    // must fire only when that arm actually executes.
+    const arms = node.type === 'IfStatement' ? [node.consequent, node.alternate]
+      : ['ForStatement','ForOfStatement','ForInStatement','WhileStatement','DoWhileStatement'].includes(node.type) ? [node.body] : [];
+    for (const arm of arms) {
+      if (!arm || !['ExpressionStatement','ReturnStatement','ThrowStatement','BreakStatement','ContinueStatement'].includes(arm.type)) continue;
+      changes.push([arm.start, '{' + capture(arm.loc.start.line, scope) + ';'], [arm.end, '}']);
+    }
+    if (node.type === 'ArrowFunctionExpression' && node.body.type !== 'BlockStatement') {
+      changes.push([node.body.start, '(' + capture(node.body.loc.start.line, scope) + ','], [node.body.end, ')']);
+    }
     for (const child of Object.values(node)) {
       if (Array.isArray(child)) child.forEach(c => visit(c, scope));
       else if (child?.type) visit(child, scope);
     }
   }
-  visit(tree.program, new Set());
-  let output = code;
-  for (const [i, text] of changes.sort((a, b) => b[0] - a[0])) output = output.slice(0, i) + text + output.slice(i);
-  return output;
+  visit(tree.program, new Map());
+  let offset = 0;
+  const output = [];
+  for (const [index, text] of changes.sort((a, b) => a[0] - b[0])) {
+    output.push(code.slice(offset, index), text);
+    offset = index;
+  }
+  output.push(code.slice(offset));
+  return output.join('');
 }
 
 export function bounds(values) {

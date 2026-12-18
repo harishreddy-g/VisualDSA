@@ -9,8 +9,14 @@ export function readSaved(key, fallback) {
   }
 }
 
+// Legacy device history belongs to guest mode. Keep signed-in work separate.
+export function activityKey(name) {
+  const id=accountCacheKey();
+  return id ? id+':'+name : name;
+}
+
 export function readSubmissions(slug) {
-  const entries = readSaved(`submissions:${slug}`, []);
+  const entries = readSaved(activityKey('submissions:'+slug), []);
   return Array.isArray(entries) ? entries : [];
 }
 
@@ -27,12 +33,12 @@ export function mergeSubmissionHistory(...histories) {
 
 export function saveSubmission(slug, submission) {
   const history = [submission, ...readSubmissions(slug)].slice(0, 20);
-  localStorage.setItem(`submissions:${slug}`, JSON.stringify(history));
+  localStorage.setItem(activityKey('submissions:'+slug), JSON.stringify(history));
   if (submission.status === 'Accepted') {
-    const solves = { ...readSaved('practiceSolves', {}), [slug]: submission.createdAt };
-    const days = [...new Set([...readSaved('practiceDays', []), submission.createdAt.slice(0, 10)])];
-    localStorage.setItem('practiceSolves', JSON.stringify(solves));
-    localStorage.setItem('practiceDays', JSON.stringify(days));
+    const solves = { ...readSaved(activityKey('practiceSolves'), {}), [slug]: submission.createdAt };
+    const days = [...new Set([...readSaved(activityKey('practiceDays'), []), submission.createdAt.slice(0, 10)])];
+    localStorage.setItem(activityKey('practiceSolves'), JSON.stringify(solves));
+    localStorage.setItem(activityKey('practiceDays'), JSON.stringify(days));
   }
   return history;
 }
@@ -68,7 +74,7 @@ export function studioMilestones() {
 }
 
 export function getLearnerSolvedSlugs() {
-  const browserSolves = readSaved('solvedProblems', []);
+  const browserSolves = readSaved(activityKey('solvedProblems'), []);
   return [...new Set([...(Array.isArray(browserSolves) ? browserSolves : []), ...Object.keys(readAccountProgress().accepted || {})])];
 }
 
@@ -119,7 +125,7 @@ export function saveOnlineSolve(slug, createdAt) {
 
 export function recentSolves(problems) {
   const online = readAccountProgress().accepted || {};
-  const local = readSaved('practiceSolves', {});
+  const local = readSaved(activityKey('practiceSolves'), {});
   return problems.flatMap((problem) => {
     const accepted = readSubmissions(problem.slug).find(({ status }) => status === 'Accepted');
     const latest = [local[problem.slug], accepted?.createdAt, online[problem.slug]].filter(Boolean).sort().at(-1);
@@ -128,7 +134,7 @@ export function recentSolves(problems) {
 }
 
 export function getPracticeStreak(problems, now = new Date()) {
-  const days = new Set([...(readAccountProgress().activityDays || []), ...readSaved('practiceDays', [])]);
+  const days = new Set([...(readAccountProgress().activityDays || []), ...readSaved(activityKey('practiceDays'), [])]);
   for (const { slug } of problems) {
     for (const { createdAt, status } of readSubmissions(slug)) {
       if (createdAt && status === 'Accepted') days.add(createdAt.slice(0, 10));

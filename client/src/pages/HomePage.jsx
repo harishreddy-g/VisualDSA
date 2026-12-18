@@ -1,7 +1,9 @@
+import { learningPlan } from '../studio/plan';
+import { progressRows } from '../studio/progress';
 import { Link } from 'react-router-dom';
 import { reviewQueue } from '../studio/progress';
 import { ArrowDownWideNarrow, ArrowRight, BookOpen, CalendarDays, CheckCircle2, Layers, MoveHorizontal, Search } from 'lucide-react';
-import { problemBank, roadmapTracks } from '../data/problemBank';
+import { problemBank, allTracks as roadmapTracks } from '../data/problemBank';
 import { guidedLessons } from '../data/guidedLessons';
 import { getLearnerSolvedSlugs, hasTracedLesson, readLessonProgress, recentSolves } from '../utils/learningProgress';
 import './today.css';
@@ -55,6 +57,10 @@ export default function HomePage() {
   if (lesson && hasTracedLesson(lesson.id)) next = { label: `Practice ${lesson.problemTitle}`, path: `/problems/${lesson.problemSlug}` };
   else if (lesson) next = { label: readLessonProgress(lesson.id).started ? 'Resume lesson' : 'Start your first lesson', path: lesson.path };
   else if (nextProblem) next = { label: `Practice ${nextProblem.title}`, path: `/problems/${nextProblem.slug}` };
+  const recommendation=learningPlan(progressRows()).queue[0];
+  if(recommendation&&recommendation.label!=='Learn & visualize'){
+    next={label:recommendation.label+' · '+problemBank.find(p=>p.slug===recommendation.slug)?.title,path:recommendation.url};
+  }
   const solvedCount = problemBank.filter(({ slug }) => solved.has(slug)).length;
   const activity = recentSolves(problemBank).slice(0, 3);
 

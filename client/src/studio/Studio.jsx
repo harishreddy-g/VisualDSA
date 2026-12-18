@@ -1,3 +1,4 @@
+import { completeStudyTask } from './study';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { ArrowRight, Check, Circle, Brain, ScanSearch, GraduationCap } from 'lucide-react';
@@ -134,6 +135,7 @@ function Memory({ queue, row }) {
 
 export default function Studio() {
   const { mode = 'overview', slug } = useParams();
+  useEffect(()=>{if(mode==='review'&&slug)completeStudyTask('review');},[mode,slug]);
   const navigate = useNavigate();
   const [,refresh] = useState(0);
   const rows = progressRows();

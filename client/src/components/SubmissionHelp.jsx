@@ -191,7 +191,7 @@ export default function SubmissionHelp({ problem, attempt, changed, ask, edit, a
       {!success && !compile && <button onClick={()=>setMode('cost')}>Simulate cost</button>}
       {success && <button onClick={()=>setMode('diagnose')}>Replay solution</button>}
       {success && <button onClick={()=>setMode('break')}>Break my algorithm</button>}
-      {success && <Link to="/problems">Next problem →</Link>}
+      {success && <Link to="/career">My next steps →</Link>}
     </div>
     {mode && <ResultDialog title={titles[mode]} close={() => setMode('')}>
       {mode === 'cost' ? <>

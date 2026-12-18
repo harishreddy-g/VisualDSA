@@ -1,3 +1,4 @@
+import { validReplayEdit } from '../../../shared/replayEdit.mjs';
 import Parser from 'web-tree-sitter';
 import { createRequire } from 'node:module';
 
@@ -25,6 +26,7 @@ async function parse(language, code) {
 const helpers = {
   Java: String.raw`
 class VdTrace {
+  public static int step=0, depth=0;
   static int left=7200;
   static void hit(int line,Object... pairs){
     if(left<=0)return;
@@ -40,6 +42,7 @@ class VdTrace {
 }`,
   'C#': String.raw`
 class VdTrace {
+  public static int step=0, depth=0;
   static int left=7200;
   public static void hit(int line,params object[] pairs){
     if(left<=0)return;
@@ -59,9 +62,16 @@ class VdTrace {
 }`,
   C: String.raw`
 #include <stdio.h>
-static int vdLeft=7200;
-static void vdStart(int line){vdLeft-=fprintf(stderr,"@vdstep:%d",line);}
+static int vdLeft=7200, vdStep=0, vdDepth=0;
+static void vdLeave(int* guard){vdDepth--;}
+static void vdStart(int line){vdLeft-=fprintf(stderr,"@vdstep:%d\t@depth=%d",line,vdDepth);}
 static void vdNumber(const char* name,long long v){vdLeft-=fprintf(stderr,"\t%s=%lld",name,v);}
+static void vdPosition(const char* name,const int* p,const char* array,const int* a,int n){
+  if(p&&a) for(int i=0;i<n&&i<16;i++){
+    if(p==a+i){vdLeft-=fprintf(stderr,"\t%s=%s[%d]",name,array,i);return;}
+  }
+  vdLeft-=fprintf(stderr,"\t%s=%s",name,p?"pointer":"null");
+}
 static void vdVector(const char* name,const int* a,int n){
   vdLeft-=fprintf(stderr,"\t%s=[",name);
   for(int i=0;i<n&&i<16;i++)vdLeft-=fprintf(stderr,"%s%d",i?",":"",a[i]);
@@ -72,7 +82,9 @@ static void vdVector(const char* name,const int* a,int n){
 #include <sstream>
 #include <vector>
 #include <iostream>
-static int vdLeft=7200;
+static int vdLeft=7200, vdStep=0, vdDepth=0;
+static void vdLeave(int* guard){vdDepth--;}
+template<class T> std::string vdValue(T* p,int){return p?"pointer":"null";}
 template<class T> auto vdValue(const T& x,int)->decltype(std::declval<std::ostringstream&>()<<x,std::string()){
   std::ostringstream s;s<<x;return s.str().substr(0,96);
 }
@@ -107,34 +119,51 @@ function bindings(node, scope) {
     const name =
       d.childForFieldName('name')?.text || decl?.text.replace(/^[*&\s]+/, '') || d.firstNamedChild?.text;
     if (!/^[a-zA-Z_]\w*$/.test(name) || (!parameter && !d.text.includes('='))) continue;
-    scope.set(name, { type, pointer: decl?.text.includes('*'), parameter });
+    const pointer = decl?.text.match(/\*/g)?.length || 0;
+    const editable = /^(?:int|long|long long)$/.test(type) && !pointer &&
+      !/\b(?:const|final|readonly|in|ref|out)\b/.test(node.text) && !/Size$/.test(name);
+    scope.set(name, { type, pointer, parameter, editable });
   }
 }
 
-function snapshot(language, line, scope) {
+function snapshot(language, line, scope, edit) {
   const fields = [...scope].slice(-12);
+  const writable = fields.filter(([, info]) => info.editable).map(([name]) => name);
+  const names = writable.join(',');
+  const marker = names ? '\\t@edit=' + names : '';
+  const counter = language === 'Java' || language === 'C#' ? 'VdTrace.step' : 'vdStep';
+  const update = edit && writable.includes(edit.name) ? 'if(' + counter + '==' + edit.step + '){' + edit.name + '=' + edit.value + ';}' : '';
+  const prefix = edit ? update + counter + '++;' : '';
   if (language === 'C') {
     const print = fields.map(([name, { type, pointer, parameter }]) => {
+      if (pointer > 1) return '';
       if (pointer) {
         if (parameter && type === 'int' && scope.has(name + 'Size'))
           return 'vdVector("' + name + '",' + name + ',' + name + 'Size);';
+        if (!parameter && type === 'int') {
+          const array=fields.find(([key,meta])=>meta.parameter&&meta.type==='int'&&meta.pointer===1&&scope.has(key+'Size'))?.[0];
+          if(array) return 'vdPosition("'+name+'",'+name+',"'+array+'",'+array+','+array+'Size);';
+        }
+        if (parameter && type === 'char' && scope.has(name + 'Size'))
+          return 'vdLeft-=fprintf(stderr,"\\t' + name + '=%.*s",' + name + 'Size<0?0:(' + name + 'Size>64?64:' + name + 'Size),' + name + ');';
         if (parameter && type === 'char') return 'vdLeft-=fprintf(stderr,"\\t' + name + '=%.64s",' + name + ');';
-        return '';
+        return 'vdLeft-=fprintf(stderr,"\\t' + name + '=%s",' + name + '?"pointer":"null");';
       }
       return /^(?:int|short|bool|_Bool|char|long|long long|unsigned|size_t)$/.test(type)
         ? 'vdNumber("' + name + '",' + name + ');'
         : '';
     });
-    return 'if(vdLeft>0){vdStart(' + line + ');' + print.join('') + 'fputc(10,stderr);vdLeft--;}';
+    return prefix + 'if(vdLeft>0){vdStart(' + line + ');' + (names ? 'vdLeft-=fprintf(stderr,"' + marker + '");' : '') + print.join('') + 'fputc(10,stderr);vdLeft--;}';
   }
   if (language === 'C++') {
     const print = fields.map(([name]) => 'vdPrint("\\t' + name + '="+vdValue(' + name + ',0));');
-    return 'if(vdLeft>0){vdPrint("@vdstep:' + line + '");' + print.join('') + 'vdPrint("\\n");}';
+    return prefix + 'if(vdLeft>0){vdPrint("@vdstep:' + line + marker + '\\t@depth="+std::to_string(vdDepth));' + print.join('') + 'vdPrint("\\n");}';
   }
-  return 'VdTrace.hit(' + line + fields.map(([name]) => ',"' + name + '",' + name).join('') + ');';
+  return prefix + 'VdTrace.hit(' + line + ',"@depth",VdTrace.depth' + (names ? ',"@edit","' + names + '"' : '') + fields.map(([name]) => ',"' + name + '",' + name).join('') + ');';
 }
 
-export async function instrumentNative(language, code, fn) {
+export async function instrumentNative(language, code, fn, edit) {
+  if (edit !== undefined && !validReplayEdit(edit)) throw Error('Invalid replay edit.');
   const tree = await parse(language, code);
   const edits = [];
   let work = 0;
@@ -149,7 +178,7 @@ export async function instrumentNative(language, code, fn) {
     if (blocks.has(node.type)) {
       for (const child of node.namedChildren) {
         if (/comment|preproc/.test(child.type)) continue;
-        insert(child.startIndex, snapshot(language, child.startPosition.row + 1, scope));
+        insert(child.startIndex, snapshot(language, child.startPosition.row + 1, scope, edit));
         visit(child, scope, depth + 1);
         bindings(child, scope);
       }
@@ -161,7 +190,7 @@ export async function instrumentNative(language, code, fn) {
     for (const child of node.namedChildren) {
       if (blocks.has(child.type)) visit(child, scope, depth + 1);
       else if (child.type.endsWith('_statement') && !declarations.has(child.type)) {
-        insert(child.startIndex, '{' + snapshot(language, child.startPosition.row + 1, scope));
+        insert(child.startIndex, '{' + snapshot(language, child.startPosition.row + 1, scope, edit));
         insert(child.endIndex, '}');
         visit(child, scope, depth + 1);
       }
@@ -176,7 +205,16 @@ export async function instrumentNative(language, code, fn) {
       const scope = new Map();
       params?.namedChildren.forEach((p) => bindings(p, scope));
       const body = method.childForFieldName('body');
-      if (body) visit(body, scope);
+      if (body && blocks.has(body.type)) {
+        const managed = language === 'Java' || language === 'C#';
+        insert(body.endIndex-1,managed?'}finally{VdTrace.depth--;}':'');
+        const before = edits.length;
+        visit(body, scope);
+        // Empty void starters still have observable arguments at method exit.
+        if (edits.length === before) insert(body.endIndex - 1, snapshot(language, body.endPosition.row + 1, scope, edit));
+        // The cleanup guard follows returns through recursive calls, including early exits.
+        insert(body.startIndex+1,managed?'VdTrace.depth++;try{':'int vdGuard __attribute__((cleanup(vdLeave)))=++vdDepth;');
+      }
     }
   } finally {
     tree.delete();
@@ -205,6 +243,9 @@ export function readSnapshots(stderr) {
             return [x.slice(0, i), x.slice(i + 1, i + 241)];
           }),
       );
-      return { line: Number(line), values };
+      const editable = (pairs.find(x => x.startsWith('@edit='))?.slice(6) || '').split(',')
+        .filter(name => /^[a-zA-Z_]\w{0,79}$/.test(name) && /^-?\d+$/.test(values[name]));
+      const depth=Number(pairs.find(x=>x.startsWith('@depth='))?.slice(7));
+      return { line: Number(line), values, editable, ...(Number.isInteger(depth)&&depth>0&&depth<=1000&&{depth}) };
     });
 }

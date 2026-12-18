@@ -35,7 +35,7 @@ export const register = async (req, res) => {
     await saveVerificationCode(user);
     res.status(202).json({ message: 'Verification code sent. Check your email to finish signing up.', email });
   } catch (error) {
-    res.status(500).json({ message: 'Registration failed', error: error.message });
+    res.status(500).json({ message: 'Registration failed' });
   }
 };
 
@@ -49,7 +49,7 @@ export const login = async (req, res) => {
     if (!match) return res.status(401).json({ message: 'Invalid credentials' });
     res.json({ token: generateToken(user), user: { id: user._id, name: user.name, email: user.email, role: user.role } });
   } catch (error) {
-    res.status(500).json({ message: 'Login failed', error: error.message });
+    res.status(500).json({ message: 'Login failed' });
   }
 };
 
@@ -71,7 +71,7 @@ export const verifySignup = async (req, res) => {
     await user.save();
     res.status(201).json({ token: generateToken(user), user: { id: user._id, name: user.name, email: user.email, role: user.role } });
   } catch (error) {
-    res.status(500).json({ message: 'Email verification failed', error: error.message });
+    res.status(500).json({ message: 'Email verification failed' });
   }
 };
 
@@ -83,7 +83,7 @@ export const resendVerification = async (req, res) => {
     await saveVerificationCode(user);
     res.json({ message: 'If the account requires verification, a new code has been sent.' });
   } catch (error) {
-    res.status(500).json({ message: 'Could not resend verification code', error: error.message });
+    res.status(500).json({ message: 'Could not resend verification code' });
   }
 };
 
@@ -106,7 +106,7 @@ export const forgotPassword = async (req, res) => {
 
     res.json({ message: 'If an account exists, a reset link has been sent.' });
   } catch (error) {
-    res.status(500).json({ message: 'Forgot password failed', error: error.message });
+    res.status(500).json({ message: 'Forgot password failed' });
   }
 };
 
@@ -127,6 +127,6 @@ export const resetPassword = async (req, res) => {
 
     res.json({ message: 'Password reset successful.' });
   } catch (error) {
-    res.status(500).json({ message: 'Reset password failed', error: error.message });
+    res.status(500).json({ message: 'Reset password failed' });
   }
 };

@@ -1,10 +1,10 @@
 import express from 'express';
 import { listUsers, updateUserRole } from '../controllers/adminController.js';
 import { protect, requireAdmin } from '../middleware/auth.js';
-import { checkInboxAccess, listContacts, updateContact } from '../controllers/contactController.js';
+import { listContacts, updateContact } from '../controllers/contactController.js';
 
 const router = express.Router();
-const inboxAccess = [protect, requireAdmin, checkInboxAccess];
+const inboxAccess = [protect, requireAdmin];
 router.get('/contact', inboxAccess, listContacts);
 router.patch('/contact/:id', inboxAccess, updateContact);
 router.get('/users', protect, requireAdmin, listUsers);

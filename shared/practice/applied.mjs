@@ -1,0 +1,238 @@
+import { metrics } from './metrics.mjs';
+import { pythonStarter } from './starters.mjs';
+
+const tasks = [
+  ['', '', 'Return the score of nums.', 'Evaluate the complete sequence once.'],
+  ['stream', 'Prefix total', 'Return the sum of scores of all nonempty prefixes.', 'Append one value per round.'],
+  [
+    'loss',
+    'One removal',
+    'Remove exactly one index and minimize the remaining score. Return that minimum, or zero for a singleton.',
+    'Try each position, preserving order.',
+  ],
+  [
+    'windows',
+    'Window total',
+    'Sum the scores of all consecutive windows of length ceil(n / 2), where n is the input length.',
+    'Move the window one position at a time.',
+  ],
+  [
+    'divide',
+    'Cut imbalance',
+    'Consider every split into two nonempty pieces. Return the sum of absolute score differences across all such boundaries, or zero for a singleton.',
+    'Compare the prefix and suffix on opposite sides of each cut.',
+  ],
+  [
+    'intervals',
+    'Interval census',
+    'Count the nonempty contiguous intervals whose score is a multiple of three (including zero).',
+    'Enumerate start and end indices and test each interval.',
+  ],
+  [
+    'bundles',
+    'Batch pricing',
+    'Partition into contiguous nonempty batches. Each costs 3 plus its score. Return the minimum total cost.',
+    'Let dp[end] be the minimum cost to cover the first end values. Try every last batch.',
+  ],
+  [
+    'segments',
+    'Two segments',
+    'Choose two nonempty nonoverlapping contiguous segments. Gaps are allowed. Maximize the sum of their weighted scores. A weighted score is the score times segment length. Return zero for a singleton.',
+    'Keep the best segment ending before each possible start of the second segment.',
+  ],
+];
+const index = new Map();
+const examples = [
+  [2, 3, 1, 4, 2],
+  [0, 0, 0],
+  [7, 1, 6, 0, 11, 3],
+  [31],
+  [1, 1],
+  [2, 0, 2, 0],
+  [31, 30, 29, 28],
+  [0, 1, 2, 4, 8, 16],
+  [8, 7, 6, 5, 4, 2, 8, 7, 6, 5, 4, 2],
+  [0],
+  [1, 2, 3],
+  [2, 1, 0, 3, 1],
+];
+const total = (xs) => xs.reduce((a, b) => a + b, 0);
+export function evaluateApplied(slug, nums, step) {
+  if (
+    !Array.isArray(nums) ||
+    !nums.length ||
+    nums.length > 12 ||
+    !nums.every((x) => Number.isInteger(x) && x >= 0 && x <= 31)
+  )
+    throw Error('Expected 1–12 integers from 0 to 31.');
+  const { mode, score } = index.get(slug);
+  const n = nums.length;
+  const get = (part) => {
+    const value = score(part);
+    step?.('Score this sequence', { sequence: part, score: value });
+    return value;
+  };
+  const cuts = nums.slice(1).map((_, i) => i + 1);
+  if (!mode) {
+    if (step)
+      cuts.forEach((i) =>
+        step('Preview the prefix', { prefix: nums.slice(0, i), score: score(nums.slice(0, i)) }),
+      );
+    return get(nums);
+  }
+  if (mode === 'stream') return total(nums.map((_, i) => get(nums.slice(0, i + 1))));
+  if (mode === 'windows')
+    return total(nums.slice(Math.ceil(n / 2) - 1).map((_, i) => get(nums.slice(i, i + Math.ceil(n / 2)))));
+  if (mode === 'loss') return n === 1 ? 0 : Math.min(...nums.map((_, i) => get(nums.filter((_, j) => i !== j))));
+  if (mode === 'divide')
+    return n === 1 ? 0 : total(cuts.map((i) => Math.abs(get(nums.slice(0, i)) - get(nums.slice(i)))));
+  const best = [0];
+  let result = 0;
+  for (let end = 1; end <= n; end++) {
+    best[end] = mode === 'bundles' ? Infinity : best[end - 1];
+    for (let start = 0; start < end; start++) {
+      const value = score(nums.slice(start, end));
+      if (mode === 'bundles') best[end] = Math.min(best[end], best[start] + 3 + value);
+      if (mode === 'intervals' && value % 3 === 0) result++;
+      if (mode === 'segments') {
+        const weighted = value * (end - start);
+        if (start) result = Math.max(result, best[start] + weighted);
+        best[end] = Math.max(best[end], weighted);
+      }
+      step?.('Consider indices ' + start + ' through ' + (end - 1), {
+        part: nums.slice(start, end),
+        score: value,
+        ...(mode !== 'intervals' && { best }),
+        ...(mode !== 'bundles' && { result }),
+      });
+    }
+  }
+  return mode === 'bundles' ? best[n] : result;
+}
+// Include a worked first example without relying on a model or exposing grading inputs.
+function explain(slug, nums) {
+  const { mode, score } = index.get(slug);
+  const states = [];
+  evaluateApplied(slug, nums, (_, state) => states.push(state));
+  const scores = states.map((s) => s.score);
+  if (!mode)
+    return (
+      'Starting at the first element, the scores of successively longer prefixes are ' +
+      scores.join(', ') +
+      '. Only the last score is returned.'
+    );
+  if (mode === 'stream' || mode === 'windows') {
+    return 'The ' + (mode === 'stream' ? 'prefix' : 'window') + ' scores add up to ' + scores.join(' + ') + '.';
+  }
+  if (mode === 'loss') return 'Removing each position in turn gives ' + scores.join(', ') + '. Take the smallest.';
+  if (mode === 'divide') {
+    const differences = scores.flatMap((v, i) => (i % 2 ? [Math.abs(v - scores[i - 1])] : []));
+    return 'The differences at successive cuts add up to ' + differences.join(' + ') + '.';
+  }
+  if (mode === 'intervals') {
+    return (
+      'Check all ' +
+      scores.length +
+      ' intervals. The scores that qualify, counting repeats, are ' +
+      (scores.filter((x) => x % 3 === 0).join(', ') || 'none') +
+      '.'
+    );
+  }
+  if (mode === 'bundles')
+    return (
+      'The minimum costs to cover prefixes of length 1 through ' +
+      nums.length +
+      ' are ' +
+      states.at(-1).best.slice(1).join(', ') +
+      '.'
+    );
+  let best = -1,
+    example;
+  for (let a = 0; a < nums.length; a++)
+    for (let b = a + 1; b < nums.length; b++)
+      for (let c = b; c < nums.length; c++)
+        for (let d = c + 1; d <= nums.length; d++) {
+          const left = nums.slice(a, b),
+            right = nums.slice(c, d);
+          const x = score(left) * left.length,
+            y = score(right) * right.length;
+          if (x + y > best) {
+            best = x + y;
+            example =
+              'An optimal choice is [' +
+              left +
+              '] and [' +
+              right +
+              '] with weighted scores ' +
+              x +
+              ' and ' +
+              y +
+              '.';
+          }
+        }
+  return example;
+}
+
+export const appliedPractice = [];
+export const appliedTracks = Object.keys(metrics).map((track) => ({
+  id: track.toLowerCase().replace(/[^a-z]+/g, '-'),
+  title: track,
+  tags: [track],
+  description: 'Start with the core exercises, then combine them with windows, partitions and more.',
+  problemSlugs: [],
+}));
+for (const [level, [mode, label, task, tip]] of tasks.entries()) {
+  for (const [track, items] of Object.entries(metrics)) {
+    for (const [key, name, rule, hint, score] of items) {
+      const slug = mode ? mode + '-' + key : key;
+      const functionName = slug.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+      index.set(slug, { mode, score });
+      appliedTracks.find((t) => t.title === track).problemSlugs.push(slug);
+      const publicCases = examples
+        .slice(0, 3)
+        .map((nums) => ({ input: { nums }, expected: evaluateApplied(slug, nums) }));
+      appliedPractice.push({
+        slug,
+        track,
+        functionName,
+        parameters: ['nums'],
+        applied: true,
+        baseSlug: key,
+        pattern: name,
+        title: mode ? name + ' · ' + label : name,
+        difficulty:
+          level >= 6 || (level >= 4 && track === 'Recursion & Backtracking')
+            ? 'Hard'
+            : level || ['Advanced Graphs', 'Recursion & Backtracking'].includes(track)
+              ? 'Medium'
+              : 'Easy',
+        tags: [track, ...(level >= 6 ? ['Dynamic Programming'] : level === 3 ? ['Sliding Window'] : [])],
+        description:
+          task +
+          ' ' +
+          (rule.startsWith('the ') ? 'A sequence scores ' + rule : rule + '. This value is the score') +
+          '. Evaluate each piece independently, indexing it from zero.',
+        constraints: ['1 ≤ nums.length ≤ 12', '0 ≤ nums[i] ≤ 31, integers only'],
+        hints: [hint, tip],
+        order: 300 + appliedPractice.length,
+        publicCases,
+        examples: publicCases.map(({ input, expected }, i) => ({
+          input: 'nums = ' + JSON.stringify(input.nums),
+          output: String(expected),
+          ...(i === 0 && { explanation: explain(slug, input.nums) }),
+        })),
+        starterCode: {
+          JavaScript: 'function ' + functionName + '(nums) {\n  // Write your solution here.\n}\n',
+          Python: pythonStarter(functionName, ['nums']),
+        },
+      });
+    }
+  }
+}
+export function appliedCases(slug, random) {
+  const inputs = [
+    ...examples.slice(0, 10),
+    ...Array.from({ length: 2 }, (_, i) => Array.from({ length: 9 + i }, () => Math.floor(random() * 32))),
+  ];
+  return inputs.map((nums) => ({ input: { nums }, expected: evaluateApplied(slug, nums) }));
+}

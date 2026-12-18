@@ -1,3 +1,4 @@
+import Submission from '../src/models/Submission.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
@@ -117,8 +118,15 @@ test('signed-in lesson checkpoints and submissions persist in MongoDB and belong
   await request('/auth/session', 401, { token: 'invalid' });
   const session = await request('/auth/session', 200, { token });
   assert.ok(session.expiresAt > Date.now());
-  for (const path of ['/problems/binary-search/submit', '/practice/binary-search/submit', '/problems/binary-search/hint', '/problems/binary-search/analyze', '/ai/chat']) {
+  for (const path of ['/problems/binary-search/submit', '/practice/binary-search/submit', '/problems/binary-search/hint', '/problems/binary-search/analyze', '/ai/chat', '/ai/practice/binary-search']) {
     await request(path, 401, { method: 'POST', body: { code: correctCode } });
+  }
+  await request('/ai/practice/binary-search', 400, { method: 'POST', token, body: { mode: 'teach', language: 'Python', code: correctCode, explanation: 'short' } });
+  await request('/ai/practice/binary-search', 503, { method: 'POST', token, body: { mode: 'evolve', language: 'JavaScript', code: correctCode, phase: 1 } });
+  for (const mode of ['trace','probe','submit']) {
+    await request('/practice/binary-search/' + mode, 400, { method: 'POST', token, body: {
+      language: 'Python', code: correctCode, edit: { step: 1, name: mode === 'trace' ? 'x+1' : 'x', value: 2 },
+    } });
   }
   const question = { messages: [{ role: 'user', content: 'What is binary search?' }] };
   await request('/ai/chat', 401, { method: 'POST', token: 'expired', body: question });
@@ -183,4 +191,64 @@ test('signed-in lesson checkpoints and submissions persist in MongoDB and belong
   for (const field of Object.values(lessonProgressFields)) assert.equal(second[field], false);
   assert.deepEqual(second.accepted, {});
   assert.deepEqual(await request(historyPath, 200, { token: secondToken }), []);
+
+  const post=(url,body={},auth=token,expected=200)=>request('/career/'+url,expected,{method:'POST',token:auth,body});
+  await request('/career/readiness',401);
+  const rows=await request('/career/readiness',200,{token});
+  assert.deepEqual(rows,[{slug:'binary-search',attempts:2,accepted:1,languages:['JavaScript']}]);
+  assert.deepEqual(await request('/career/readiness',200,{token:secondToken}),[]);
+  await request('/admin/metrics',403,{token});
+  await request('/career/study',403,{token});
+  await request('/career/rooms',401,{method:'POST',body:{}});
+  const {invite}=await post('rooms',{slug:'bundles-join-ropes',language:'C++'},token,201);
+  assert.equal((await post('room',{invite},secondToken)).owner,false);
+  const edit={invite,version:0,action:'save',code:'// partner'};
+  assert.equal((await post('room',edit,secondToken)).version,1);
+  await post('room',edit,token,409);
+  assert.equal((await post('room',{invite})).code,edit.code);
+  await post('room',{invite,action:'close'},secondToken,404);
+  await post('room',{invite,action:'close'});
+  await post('room',{invite},secondToken,404);
+
+  const contest=await post('contest',{action:'join'});
+  assert.equal(contest.board[0].score,0);
+  const target=await Problem.findOne({slug:contest.slugs[0]});
+  const learner=await User.findOne({email:emails[0]});
+  for (const status of ['Wrong Answer','Accepted','Accepted']) {
+    await Submission.create({userId:learner._id,problemId:target._id,status,language:'Java',code:'test'});
+  }
+  const other=await post('contest',{},secondToken);
+  assert.equal(other.board[0].score,1);
+  assert.equal(other.joined,false);
+  assert.ok(!JSON.stringify(other).includes(emails[0]));
+  assert.ok(!JSON.stringify(other).includes(String(learner._id)));
+  assert.deepEqual((await post('contest',{action:'leave'})).board,[]);
+  const response={completed:['run'],rating:4,seconds:180,friction:'editor'};
+  await post('study',response,token,400);
+  await post('study',{...response,consent:true});
+  await User.updateOne({_id:learner._id},{role:'admin'});
+  const admin=(await login(emails[0])).token;
+  assert.deepEqual(await request('/career/study',200,{token:admin}),{responses:1});
+  assert.ok((await request('/admin/metrics',200,{token:admin})).requests>0);
+  const participants = [secondToken];
+  for (let i = 0; i < 3; i++) {
+    const email = 'study-' + i + '@example.test';
+    await User.create({name:'Study fixture', email, password:hash, emailVerified:true});
+    participants.push((await login(email)).token);
+  }
+  for (const participant of participants) {
+    await post('study',{consent:true,completed:['run','review','replay'],rating:5,seconds:120,friction:'none'},participant);
+  }
+  const report = await request('/career/study',200,{token:admin});
+  assert.equal(report.responses,5);
+  assert.equal(report.seconds,132);
+  assert.equal(report.rating,4.8);
+  assert.equal(report.friction.none,4);
+  assert.deepEqual(report.completed,{run:5,review:4,replay:4});
+  await post('study',{...response,consent:true,rating:3});
+  assert.equal((await request('/career/study',200,{token:admin})).rating,4.6);
+  await request('/career/study',200,{method:'DELETE',token});
+  assert.deepEqual(await request('/career/study',200,{token:admin}),{responses:4});
+  await User.updateOne({_id:learner._id},{role:'student'});
+  await request('/admin/metrics',403,{token:admin});
 });

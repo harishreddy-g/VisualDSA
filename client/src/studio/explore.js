@@ -1,3 +1,4 @@
+import { appliedCases } from '../../../shared/practice/applied.mjs';
 import { followups } from './followups.js';
 import { practiceCases, readCase, variants, variationTests } from './challenges.js';
 import { getLocalProblem } from '../data/problemBank.js';
@@ -51,6 +52,7 @@ function neighbors(slug, inputs, shrink, random) {
 }
 
 export function generatedCases(slug, random = Math.random) {
+  if (getLocalProblem(slug)?.applied) return appliedCases(slug,random);
   const base = practiceCases(slug);
   const extra = neighbors(
     slug,
@@ -82,7 +84,10 @@ function wrong(value) {
 
 export function challengesFor(slug) {
   if (variants[slug]) return variants[slug];
-  const [task, evaluate] = followups[slug];
+  const [task, evaluate] = followups[slug] || [
+    'Add the number of distinct input values to your original answer.',
+    ({nums}, expected) => expected + new Set(nums).size,
+  ];
   return [
     { title: 'Change the requirement', task, evaluate, followup: true },
     {
