@@ -11,6 +11,10 @@ export function prediction(slug, frames, index) {
   if (!next) return null;
   const ask = (prompt, answer, alternatives, reason) => choice(prompt, answer, alternatives, reason || next.detail || next.title, index);
   const count = (prompt, n) => ask(prompt, n, [Math.max(0, n - 1), n + 1, n === 0 ? 2 : 0]);
+  if (next.question) {
+    const { label, value } = next.question;
+    return ask('After “'+next.title+'”, what is the new value of “'+label+'”?', value, [value+1, value-1, 0]);
+  }
   switch (slug) {
     case 'two-sum':
       if (next.phase === 'lookup') return ask('Which complement will we look up for ' + next.value + '?', next.complement,

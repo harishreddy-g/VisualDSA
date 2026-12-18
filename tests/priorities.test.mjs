@@ -11,7 +11,7 @@ import { coachReply } from '../server/src/controllers/practiceCoach.js';
 import { reserve, metrics } from '../server/src/utils/operations.js';
 
 test('every catalog item is on the roadmap and private grading rejects sample-only answers', async (t) => {
-  assert.equal(problemBank.length, 502);
+  assert.equal(problemBank.length, 508);
   assert.deepEqual(new Set(allTracks.flatMap((x) => x.problemSlugs)), new Set(problemBank.map((p) => p.slug)));
   process.env.PISTON_EXECUTE_URL = 'http://piston.example/execute';
   process.env.PISTON_JAVASCRIPT_VERSION = '*';

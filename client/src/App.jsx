@@ -13,6 +13,7 @@ import {
   Layers,
   LogOut,
   Map,
+  TrendingUp,
   Menu,
   PanelRight,
   X,
@@ -54,9 +55,10 @@ const CareerPage=lazy(()=>import('./pages/CareerPage'));
 const Studio = lazy(() => import('./studio/Studio'));
 
 const primaryNav = [
-  { to: '/', label: 'Today', icon: Home, exact: true },
-  { to: '/roadmap', label: 'Roadmap', icon: Map },
-  { to: '/problems', label: 'Problems', icon: Code2 },
+  { to: '/', label: 'Today', icon: Home },
+  { to: '/roadmap', label: 'Learn', icon: Map },
+  { to: '/problems', label: 'Practice', icon: Code2 },
+  { to: '/studio', label: 'Improve', icon: TrendingUp },
 ];
 
 const exploreLinks = [
@@ -64,8 +66,6 @@ const exploreLinks = [
   { to: '/study-plans', label: 'Study plans' },
   { to: '/cheatsheet', label: 'Cheatsheet' },
   { to: '/visualizers', label: 'Visualizer Lab' },
-  { to: '/studio', label: 'Guided practice tools' },
-  { to: '/studio/lab', label: 'Real-world DSA Lab' },
   ...sitePages.filter(({ to }) => ['/help', '/contact', '/about'].includes(to)),
 ];
 
@@ -237,6 +237,8 @@ function AppShell() {
   const [, refreshProgress] = useState(0);
   const location = useLocation();
   const isWorkspace = location.pathname.startsWith('/problems/');
+  const inLesson = location.pathname.startsWith('/learn/') || location.pathname.startsWith('/studio/learn/');
+  const activeNav = inLesson ? '/roadmap' : '/' + location.pathname.split('/')[1];
   const { token } = useAccess();
 
   useEffect(() => {
@@ -284,19 +286,17 @@ function AppShell() {
             </Link>
 
             <div className="primary-nav hidden items-center lg:flex">
-              {primaryNav.map(({ to, label, exact }) => (
-                <NavLink
+              {primaryNav.map(({ to, label }) => (
+                <Link
                   key={to}
                   to={to}
-                  end={exact}
-                  className={({ isActive }) =>
-                    `flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm transition ${
-                      isActive ? 'bg-cyan-400/10 text-cyan-200' : 'text-slate-300 hover:bg-slate-900 hover:text-white'
-                    }`
-                  }
+                  aria-current={activeNav === to ? 'page' : undefined}
+                  className={`flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm transition ${
+                    activeNav === to ? 'bg-cyan-400/10 text-cyan-200' : 'text-slate-300 hover:bg-slate-900 hover:text-white'
+                  }`}
                 >
                   {label}
-                </NavLink>
+                </Link>
               ))}
               <ExploreDropdown />
             </div>
@@ -329,20 +329,18 @@ function AppShell() {
                 className="max-h-[78vh] overflow-y-auto border-t border-slate-800 bg-slate-950 lg:hidden"
               >
                 <div className="space-y-1 p-4">
-                  {[...primaryNav, { to: '/dashboard', label: 'Dashboard', icon: BarChart3 }].map(({ to, label, icon: Icon, exact }) => (
-                    <NavLink
+                  {[...primaryNav, { to: '/dashboard', label: 'Dashboard', icon: BarChart3 }].map(({ to, label, icon: Icon }) => (
+                    <Link
                       key={to}
                       to={to}
-                      end={exact}
-                      className={({ isActive }) =>
-                        `flex items-center gap-3 rounded-lg px-4 py-3 text-sm ${
-                          isActive ? 'bg-cyan-400/10 text-cyan-200' : 'text-slate-300'
-                        }`
-                      }
+                      aria-current={activeNav === to ? 'page' : undefined}
+                      className={`flex items-center gap-3 rounded-lg px-4 py-3 text-sm ${
+                        activeNav === to ? 'bg-cyan-400/10 text-cyan-200' : 'text-slate-300'
+                      }`}
                     >
                       <Icon size={16} />
                       {label}
-                    </NavLink>
+                    </Link>
                   ))}
                   <div className="my-2 border-t border-slate-800 pt-2">
                     <p className="mb-2 px-4 text-xs font-semibold uppercase tracking-wider text-slate-500">Explore</p>

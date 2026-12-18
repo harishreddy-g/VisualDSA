@@ -1,4 +1,5 @@
 import { ArrowRight } from 'lucide-react';
+import LessonDiagram from './LessonDiagram';
 
 const colors = {
   cyan: 'border-cyan-400/60 bg-cyan-400/15 text-cyan-100',
@@ -90,6 +91,7 @@ export default function AlgorithmTraceBoard({ frame, children }) {
           </ol>
         </div>
       )}
+      {frame.scene && <LessonDiagram scene={frame.scene}/>}
       {frame.lists?.map((list) => <TraceValues key={list.label} list={list} />)}
       <div aria-live="polite" className="min-h-[4rem] border-t border-slate-800 pt-3">
         <p className="font-semibold text-white">{frame.title}</p>

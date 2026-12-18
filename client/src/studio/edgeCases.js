@@ -2,6 +2,12 @@ import { evaluateApplied } from '../../../shared/practice/applied.mjs';
 // Small independent examples for feedback. Each has an input tuple, a public
 // expected result and the reason it matters. Never import private grading data here.
 const examples = {
+  'cache-span': [[[9,2,9,9,0], 1], 2, 'A file stays in the cache until its last copy leaves the window.'],
+  'repair-shifts': [[[3,7,10], [1,1,1]], 13, 'A cooldown of one leaves the day after tomorrow available.'],
+  'station-express': [[[3,0,0,1]], 1, 'One express ride can reach the destination directly.'],
+  'upload-credits': [[[0,9,9], 1], 9, 'Tied fees still use separate credits.'],
+  'village-signal': [[[0,2,4], 2], 1, 'Both endpoints are included in the range.'],
+  'drone-loop': [['EWEW'], 4, 'Keep the first visit to the origin even after returning once.'],
   'maximum-subarray': [[[-6,-3,-9]], -3, 'The best nonempty slice is still negative.'],
   'climbing-stairs': [[4], 5, 'Count paths that finish with one step and with two steps.'],
   'fibonacci-number': [[7], 13, 'Start with 0 and 1 at indices 0 and 1.'],

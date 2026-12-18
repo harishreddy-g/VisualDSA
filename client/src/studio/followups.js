@@ -44,6 +44,12 @@ const reports = 'Count how many reports are null.';
 const mismatches = 'Count the mirrored pairs with different values. Count each pair only once.';
 const mirror = (xs) => count(xs, (x, i) => i < Math.floor(xs.length / 2) && x !== xs.at(-1 - i));
 export const followups = {
+  'cache-span': ['Return the fewest requests to discard from the two ends so the remaining span fits.', ({files}, best) => files.length-best],
+  'repair-shifts': ['Return the pay lost to cooldowns compared with working every day.', ({pay}, best) => sum(pay)-best],
+  'station-express': ['Return the number of rides saved compared with using only adjacent stations.', ({express}, best) => express.length-1-best],
+  'upload-credits': ['Return the total value of waived fees.', ({fees}, due) => sum(fees)-due],
+  'village-signal': ['Count villages without a tower when using the fewest towers. One tower occupies one village.', ({sites}, towers) => sites.length-towers],
+  'drone-loop': ['Return the fewest moves to remove from the two ends to leave a closed route. An empty route is allowed.', ({moves}, best) => moves.length-best],
   'valid-anagram': [
     'How many letters must be deleted across both strings to make anagrams?',
     ({ s, t }) => sum([...new Set(s + t)].map((c) => Math.abs(freq(s, c) - freq(t, c)))),

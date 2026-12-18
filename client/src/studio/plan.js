@@ -39,14 +39,21 @@ export function learningPlan(rows, submissions = [], now = Date.now()) {
         url: '/problems/' + slug,
         priority: 50 + Math.min(misses, 15),
       });
-    else if (!record.mastered && !record.unlockAt && (flags.some(Boolean) || done))
+    else if (!record.mastered && !record.unlockAt && (flags.some(Boolean) || done)) {
+      const [label, reason, url] = !done && flags[0]
+        ? ['Practice in code', 'You watched this example. Try solving it in your own words and code.', '/problems/' + slug]
+        : !flags[0]
+          ? ['Trace a solution', 'Follow the example and check why each step works.', nextPath]
+          : !flags[1]
+            ? ['Predict the next step', 'Turn on prediction mode and test your understanding before the next move.', nextPath]
+            : !flags[3]
+              ? ['Find a failing case', 'Test your approach on edge cases or try a prepared bug.', '/studio/break/' + slug]
+              : ['Try a variation', 'Apply the pattern when one requirement changes.', '/studio/change/' + slug];
       actions.push({
-        slug,
-        label: done ? 'Deepen your solution' : 'Continue',
-        reason: done ? 'Verify your reasoning on a new example.' : 'Pick up your last unfinished step.',
-        url: done && !flags[2] ? '/studio/break/' + slug : nextPath,
+        slug, label, reason, url,
         priority: done ? 12 : 20,
       });
+    }
   }
   const weak = [...scores].sort((a, b) => b[1] - a[1]).map(([topic]) => topic);
   const queue = actions.sort((a, b) => b.priority - a.priority).slice(0, 2);

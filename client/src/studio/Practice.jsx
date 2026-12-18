@@ -11,6 +11,7 @@ import TraceControls from '../components/TraceControls';
 import { runChecks, replayCase, simplify } from './runner';
 import { generatedCases, challengesFor, adaptationCases, faultChallenge } from './explore';
 import { getLocalProblem } from '../data/problemBank';
+import { patternLessons } from '../data/patternLessons';
 import AlgorithmTraceBoard from '../components/AlgorithmTraceBoard';
 import { puzzles, practiceCases, readCase, referenceFrames } from './challenges';
 import { recordEvent, skills } from './progress';
@@ -87,6 +88,7 @@ function Steps({ slug,input }) {
 
 export function GuidedExample({ row }) {
   const problem=getLocalProblem(row.slug);
+  const note = patternLessons[row.slug];
   const [input,setInput]=useState(problem.testCases[0].input);
   const [raw,setRaw]=useNote(sharedNote(row.slug,'walkthrough'),show(input));
   const [error,setError]=useState('');
@@ -98,9 +100,14 @@ export function GuidedExample({ row }) {
   return <article className="panel space-y-4">
     <h2>{row.problemTitle}</h2>
     <p>{problem.description.replaceAll('`','')}</p>
+    {note && <div className="rounded-lg border border-violet-400/30 bg-violet-400/5 p-4">
+      <h3>{note[0]}</h3><p className="muted my-2">{note[1]}</p>
+      <p className="text-sm font-medium text-violet-200">{note[2]}</p>
+    </div>}
     <div className="flex flex-wrap gap-2">{practiceCases(row.slug).map(({input:item},i)=>
       <button key={i} aria-pressed={show(input)===show(item)} onClick={()=>apply(show(item))}>Example {i+1}</button>)}</div>
     <details><summary>Try your own input</summary>
+      {(problem.scenario || problem.applied) && <p className="muted mt-2">Use up to {problem.scenario ? 24 : 12} items for playback. Online submissions use the full problem constraints.</p>}
       <textarea className="field my-2 font-mono" value={raw} aria-label="Walkthrough JSON" maxLength={3000} onChange={e=>setRaw(e.target.value)}/>
       <button onClick={()=>apply(raw)}>Load input</button>
       {error && <p role="alert">{error}</p>}

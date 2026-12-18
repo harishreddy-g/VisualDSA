@@ -72,7 +72,7 @@ export default function ProblemsPage() {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-white">Practice problems</h1>
-          <p className="mt-2 text-sm text-slate-300">Start with a core problem or apply it to a new constraint. <Link className="text-cyan-200" to="/career">See your next steps →</Link></p>
+          <p className="mt-2 text-sm text-slate-300">Write a solution and submit it for feedback. <Link className="text-cyan-200" to="/problems?tag=Real-world+practice">Try real-world problems →</Link></p>
         </div>
         <span className="rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-sm font-medium text-slate-200">{problems.filter(({ slug }) => solvedSet.has(slug)).length} of {problems.length} solved</span>
       </header>

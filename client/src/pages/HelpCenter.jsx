@@ -8,7 +8,7 @@ const groups = [
     title: 'Getting started',
     questions: [
       ['What should I practice next?', 'My plan prioritizes delayed challenges and reviews, then recommends practice in topics you have missed. Interview prep also offers timed mock interviews, blind problems, an invitation-only editor and a weekly challenge.', '/career', 'See my plan'],
-      ['Where should I start?', 'Open the roadmap and choose a track. Arrays & Hashing is a good first stop. Walk through the example, then try the linked problem. Study plans can help you choose what to practice next.', '/roadmap', 'Open roadmap'],
+      ['Where should I start?', 'Choose Learn to explore the roadmap. Try a visual lesson, then choose Practice to write and submit code. Improve brings you back to missed examples and short follow-up challenges.', '/roadmap', 'Open roadmap'],
       ['What can I do without signing in?', 'Guests can read lessons, browse problems, edit code, run examples and custom tests, and ask the AI assistant on Today. Sign in to submit code, play or step through visualizations, or use AI on other pages.', '/auth', 'Sign in or create an account'],
       ['Which programming languages can I use?', 'Choose ' + languages.join(', ') + ' in the editor. Each language has a separate draft. JavaScript can run on this device. Online runs require the configured code runner.', '/problems', 'Find a problem'],
     ],
@@ -17,8 +17,8 @@ const groups = [
     title: 'Solving problems',
     questions: [
       ['What’s the difference between Run and Submit?', 'Run checks examples or your own input. Submit checks more cases and gives feedback on that version of your code. On mobile, use Results to see the outcome.'],
-      ['My solution failed. How do I find the bug?', 'Fix any compiler error first. For a wrong answer, choose Diagnose to inspect a case or Break my algorithm to look for a smaller input that exposes the issue. Compare the expected and actual values, then edit your code and submit again.'],
-      ['What can I do in the Practice lab?', 'Run or submit your code, then open Practice lab in Results. Rewind a public example and try a different value in the time-travel debugger. The invariant checker finds the first step where a rule fails. Teach-back reviews your explanation, AI solution evolution helps you test revisions, and the test case challenge lets you design inputs that expose hidden bugs. Sign in to open the lab.', '/problems', 'Choose a problem'],
+      ['My solution failed. How do I find the bug?', 'Choose Find why my code failed. Break my algorithm searches for a small failing input. Replay the case or open More feedback options to diagnose your submission. If compilation fails, choose Fix my code first.'],
+      ['What can I do in the Practice lab?', 'Open Practice lab after a run, choose Improve my solution after acceptance, or use More feedback options after a wrong answer. Rewind a public example, try a different value, check an assumption, explain your solution, compare revisions or design tests. Sign in to open the lab.', '/problems', 'Choose a problem'],
       ['What does Simulate cost measure?', 'After a successful submission, choose Simulate cost and Run benchmark to measure time and memory for sample inputs. Change the workload to estimate how costs grow. The projection depends on your assumptions.'],
       ['Why is the online runner unavailable?', 'Check your connection and try again. If only one language fails, its runtime may be unavailable. Keep a copy of your work and report the problem title, language and error text.', '/contact?topic=problem', 'Report a problem'],
       ['Can the AI assistant see my code?', 'Ask AI can use details such as your current exercise and result. You choose when to attach your code or request a code review. If live AI is unavailable, the assistant can show local tips.', '/privacy', 'Read the privacy policy'],

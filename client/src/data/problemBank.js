@@ -1,4 +1,5 @@
 import { appliedPractice, appliedTracks } from '../../../shared/practice/applied.mjs';
+import { scenarioProblems } from '../../../shared/practice/scenarios.mjs';
 import { additionalExercises } from '../../../shared/additionalExercises.mjs';
 import { bestTimeToBuyAndSellStock, containsDuplicate, validAnagram } from '../../../shared/foundationExercises.mjs';
 import { validParentheses } from '../../../shared/validParentheses.mjs';
@@ -201,7 +202,7 @@ export const problemBank = [
     track: ['Dynamic Programming', 'Arrays & Hashing', 'Two Pointers', 'Tries'][index],
     hints: [['Keep the previous two terms.'], ['Equal values cancel under XOR.'], ['Swap the outermost pair first.'], ['Shorten the prefix until every word starts with it.']][index],
   })),
-  ...[...expandedPractice, ...appliedPractice].map((problem) => ({ ...problem, testCases: problem.publicCases, sampleCount: problem.publicCases.length })),
+  ...[...expandedPractice, ...scenarioProblems, ...appliedPractice].map((problem) => ({ ...problem, testCases: problem.publicCases, sampleCount: problem.publicCases.length })),
 ];
 
 export const roadmapTracks = [
@@ -304,7 +305,10 @@ export const roadmapTracks = [
   problemSlugs: [...track.problemSlugs, ...expandedPractice.filter((problem) => problem.track === track.title).map(({ slug }) => slug)],
 }));
 
-export const allTracks = [...roadmapTracks, ...appliedTracks];
+export const allTracks = [...roadmapTracks, ...appliedTracks].map(track => ({
+  ...track,
+  problemSlugs: [...track.problemSlugs, ...scenarioProblems.filter(p => p.track === track.title).map(p => p.slug)],
+}));
 
 const localBySlug = new Map(problemBank.map((problem) => [problem.slug, problem]));
 

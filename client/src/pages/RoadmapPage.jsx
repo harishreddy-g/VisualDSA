@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowRight, BookOpen, CheckCircle2, Layers } from 'lucide-react';
 import { problemBank, allTracks as roadmapTracks } from '../data/problemBank';
+import { trackExamples } from '../data/patternLessons';
 import { arraysLesson, getProblemLesson, twoPointersLesson } from '../data/guidedLessons';
 import { getLearnerSolvedSlugs, hasTracedLesson, readLessonProgress } from '../utils/learningProgress';
 
@@ -56,6 +57,7 @@ export default function RoadmapPage() {
       <div className="space-y-3">
         {roadmapTracks.map((track, index) => {
           const trackProblems = track.problemSlugs.map((slug) => problemBySlug.get(slug)).filter(Boolean);
+          const example = trackExamples[track.title];
           const solvedCount = trackProblems.filter((problem) => solvedSet.has(problem.slug)).length;
           const percent = trackProblems.length ? Math.round((solvedCount / trackProblems.length) * 100) : 0;
 
@@ -126,6 +128,7 @@ export default function RoadmapPage() {
                     <div className="h-full rounded-full bg-cyan-400 transition-all" style={{ width: `${percent}%` }} />
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    {example && <Link className="inline-flex min-h-9 items-center gap-2 text-sm text-cyan-200" to={'/studio/learn/' + example}><BookOpen size={14}/> Visual lesson</Link>}
                     {(track.lesson || track.visualizer) && <Link to={track.lesson || track.visualizer} className="flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-700 px-2 text-xs font-semibold text-slate-200 hover:border-cyan-500/50">
                       {track.lesson ? <BookOpen size={13} /> : <Layers size={13} />}
                       {track.lesson ? 'Lesson' : 'Visualize'}

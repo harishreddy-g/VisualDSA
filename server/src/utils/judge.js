@@ -1,6 +1,9 @@
 import { regressionChecks } from './regressionChecks.js';
+import { scenarioProblems } from '../../../shared/practice/scenarios.mjs';
+import { scenarioChecks } from './scenarioChecks.js';
 import { reserve, failure } from './operations.js';
-import { appliedPractice, evaluateApplied } from '../../../shared/practice/applied.mjs';
+import { appliedPractice } from '../../../shared/practice/applied.mjs';
+import { sequenceChecks } from './scoreChecks.js';
 import { validReplayEdit } from '../../../shared/replayEdit.mjs';
 import { instrumentNative, readSnapshots } from './trace.js';
 import { validParentheses } from '../../../shared/validParentheses.mjs';
@@ -110,9 +113,12 @@ const extraGradingCases = {
 
 const appliedChecks = [[8,7,6,5,4,31],[8,7,6,5,4,8,7,6,5,4],[0],[31],[1,0],[1,2,3],[0,0,0,0],[4,3,4,3,2,1],[31,16,8,4,2,1],[3,2,1,0,3,0,2],[0,31,0,31,0,31,4,0],[1,1,1,1,1,1,1,1,1,1,1,1],[4,2,0,8,16,11,5,31,3,9,2,7]];
 const curatedProblems = new Map([
+  ...scenarioProblems.map(definition => [definition.slug, {
+    definition, gradingCases: [...definition.publicCases, ...scenarioChecks(definition.slug)],
+  }]),
   ...appliedPractice.map(definition => [definition.slug, {
     definition,
-    gradingCases: [...definition.publicCases, ...appliedChecks.map(nums=>({input:{nums},expected:evaluateApplied(definition.slug, nums)}))],
+    gradingCases: [...definition.publicCases, ...sequenceChecks(definition, appliedChecks)],
   }]),
   [validParentheses.slug, { definition: validParentheses, gradingCases: bracketGradingCases }],
   [twoSum.slug, { definition: twoSum, gradingCases: twoSumGradingCases }],
@@ -130,6 +136,22 @@ const curatedProblems = new Map([
     gradingCases: [...definition.publicCases, ...practiceCasesFromArguments(definition.parameters, expandedGradingCases[definition.slug])],
   }]),
 ]);
+
+// Longer adversarial shapes catch errors that short mutation tests miss.
+// Use scalar results to stay within the runner's output budget.
+const scaleChecks = {
+  'contains-duplicate': [{nums:[...Array.from({length:9000},(_,i)=>i),0]},true],
+  'best-time-to-buy-and-sell-stock': [{prices:[10000,...Array(16000).fill(5),1,9999]},9998],
+  'target-sum-subarrays': [{nums:Array(20000).fill(0),target:0},200010000],
+  'largest-histogram-rectangle': [{heights:[...Array(9999).fill(9),1,...Array(9999).fill(9)]},89991],
+  'maximum-fixed-window-sum': [{nums:[...Array(10000).fill(0),...Array(10000).fill(4)],k:10000},40000],
+  'shortest-positive-target-window': [{nums:[...Array(10000).fill(1),9999],target:10000},2],
+  'longest-distinct-substring': [{s:'a'.repeat(45000)+'abcdefghijklmnopqrstuvwxyz'},26],
+  'longest-ones-with-flips': [{bits:Array.from({length:20000},(_,i)=>i%2),k:5000},10001],
+  'minimum-frog-jump-energy': [{heights:Array.from({length:19001},(_,i)=>i%2 ? 9 : 1)},0],
+};
+for (const [slug,[input,expected]] of Object.entries(scaleChecks))
+  curatedProblems.get(slug).gradingCases.push({input,expected});
 
 for (const [slug, cases] of Object.entries(regressionChecks)) {
   const suite = curatedProblems.get(slug)?.gradingCases;

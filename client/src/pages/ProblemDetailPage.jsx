@@ -165,6 +165,7 @@ export default function ProblemDetailPage() {
   const [results, setResults] = useState(null);
   const [labOpen, setLabOpen] = useState(false);
   const [labLoaded, setLabLoaded] = useState(false);
+  const openLab = () => requireAccess('practice', () => { setLabLoaded(true); setLabOpen(true); });
   useEffect(() => {
     if (!token || !results) {
       setLabOpen(false);
@@ -724,10 +725,10 @@ export default function ProblemDetailPage() {
           <div id="workspace-results" className={`${mobilePane === 'results' ? 'block' : 'hidden'} border-t border-slate-800 bg-slate-950 lg:block`}>
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-2.5" aria-live="polite">
               <h2 className="text-sm font-bold text-white">{results?.kind === 'submission' || submitting ? 'Submission result' : 'Test results'}</h2>
-              {!blind && results?.code && getLocalProblem(slug) && (
+              {!blind && results?.code && results.kind !== 'submission' && getLocalProblem(slug) && (
                 <button className="inline-flex items-center gap-2 rounded-lg border border-cyan-400/40 bg-cyan-400/10 px-3 py-2 text-sm font-semibold text-cyan-200 hover:bg-cyan-400/20"
                   aria-haspopup="dialog" title="Debug, check invariants, explain your approach, improve code or design tests"
-                  onClick={() => requireAccess('practice', () => { setLabLoaded(true); setLabOpen(true); })}>
+                  onClick={openLab}>
                   <FlaskConical size={16} /> Practice lab
                 </button>
               )}
@@ -753,6 +754,7 @@ export default function ProblemDetailPage() {
             {!blind&&results?.kind === 'submission' && results.status !== 'Runner Unavailable' && (
               <Suspense fallback={<p className="p-3">Preparing feedback…</p>}>
                 <SubmissionHelp problem={problem} attempt={results} changed={solution !== results.code}
+                  openLab={getLocalProblem(slug) ? openLab : null}
                   ask={text => setTutorRequest({ text })} edit={() => {
                     setMobilePane('code');
                     requestAnimationFrame(() => document.getElementById('workspace-code')?.scrollIntoView({ block: 'center' }));
@@ -780,6 +782,7 @@ export default function ProblemDetailPage() {
                   <input value={customInput} onChange={(event) => { setCustomInput(event.target.value); setInputError(''); }} maxLength={stringTest.maxLength} autoCapitalize="off" autoComplete="off" spellCheck={false} aria-invalid={Boolean(inputError)} className="mt-1 block min-h-10 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 font-mono text-base text-white" />
                 </label>}
                 {testMode === 'custom' && usesStructuredInput && <label className="block text-sm text-slate-300">Custom input JSON
+                  {(problem.applied || problem.scenario) && <span className="block text-xs text-slate-400">Use up to {problem.applied ? 12 : 24} items here. Submit online to check full-size inputs.</span>}
                   <textarea value={customJson} onChange={(event) => { setCustomJson(event.target.value); setInputError(''); }} rows={2} maxLength={500_000} spellCheck={false} autoCapitalize="off" aria-invalid={Boolean(inputError)} className="mt-1 block w-full resize-y rounded-lg border border-slate-700 bg-slate-900 p-2 font-mono text-base text-white" />
                 </label>}
                 {inputError && <p role="alert" className="text-sm text-rose-300">{inputError}</p>}

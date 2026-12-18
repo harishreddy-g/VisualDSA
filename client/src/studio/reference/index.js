@@ -1,4 +1,6 @@
 import { evaluateApplied } from '../../../../shared/practice/applied.mjs';
+import { recorder, scenarioAnswer } from './scenes.js';
+import { drawSteps } from './lessons.js';
 import { sequence } from './sequences.js';
 import { structures } from './structures.js';
 import { graphs, trees, dictionary } from './graphs.js';
@@ -304,9 +306,10 @@ export function reference(problem, data, trace = false) {
   const keys = Object.keys(problem.testCases[0].input);
   valid(Object.keys(data).length === keys.length && keys.every((k) => Object.hasOwn(data, k)));
   const input = Object.fromEntries(keys.map((k) => [k, data[k]]));
-  if (!problem.applied) validate(problem, input);
-  const frames = [];
-  function step(title, state) {
+  if (!problem.applied && !problem.scenario) validate(problem, input);
+  const { frames, emit } = recorder();
+  const draw = trace && drawSteps[problem.slug];
+  function step(title, state, range) {
     if (!trace || frames.length >= 80) return;
     const lists = Object.entries(state).map(([label, value]) => ({
       label,
@@ -314,13 +317,23 @@ export function reference(problem, data, trace = false) {
       markers: [],
       values: (Array.isArray(value) ? value : [value]).slice(0, 40).map((x) => JSON.stringify(x).slice(0, 100)),
     }));
-    frames.push({ title, lists, detail: problem.hints?.[0] });
+    const scene = range && problem.applied ? {kind:'window',values:input.nums,...range} : undefined;
+    frames.push({ title, lists, scene, detail: scene?.detail || problem.hints?.[0] });
   }
   const solve = problem.parameters ? algorithms[problem.track] || sequence : sequence;
   step('Start with the input', input);
-  const expected = problem.applied ? evaluateApplied(problem.slug,input.nums,trace ? step : undefined) : solve(problem.slug, input, step);
+  let expected;
+  if (problem.scenario) expected = scenarioAnswer(problem.slug, input, trace ? emit : undefined);
+  else if (problem.applied) expected = evaluateApplied(problem.slug, input.nums, trace && !draw ? step : undefined);
+  else expected = solve(problem.slug, input, draw ? () => {} : step);
+  if (draw) draw(input, emit, problem.slug);
   valid(expected !== undefined);
   if (frames.length === 80) frames.pop();
   step('Return the answer', { result: expected });
+  if (frames[1]?.scene) {
+    const last = frames.at(-1);
+    last.scene = frames.at(-2).scene;
+    last.detail = problem.hints?.at(-1) || last.detail;
+  }
   return { input, expected, frames };
 }

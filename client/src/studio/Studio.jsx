@@ -7,6 +7,7 @@ import { DebugPractice, ChangePractice, GuidedExample } from './Practice';
 import { puzzles, practiceCases } from './challenges';
 import { RealLab, CostLab } from './Labs';
 import { getLocalProblem } from '../data/problemBank';
+import { learningPlan } from './plan';
 
 const pages = [
   ['overview', 'Overview'], ['learn','Walkthrough'], ['diagnose', 'Diagnosis'],
@@ -14,31 +15,43 @@ const pages = [
   ['master', 'Mastery'], ['lab', 'Real-world lab'], ['cost', 'Cost simulator'],
 ];
 
-function Overview({ row, queue, rows }) {
-  const ready = rows.filter(r => r.ready);
-  const due = queue.filter(q => q.dueNow);
-  const cards = [
-    ['Understand', Brain, 'Pause a walkthrough, predict what changes and test your intuition in a working simulation.', [
-      ['Predict before playing', row.path], ['Explore 10 real-world simulations', '/studio/lab'], ['Compare algorithm costs', '/studio/cost']]],
-    ['Diagnose', ScanSearch, 'Trace your code or find an input that exposes a faulty implementation.', [
-      ['Visual mistake diagnosis', '/studio/diagnose/' + row.slug], ['Break my algorithm', '/studio/break/' + row.slug], ['Personal mistake memory', '/studio/review/'+row.slug]]],
-    ['Master', GraduationCap, 'Solve a variation, then come back after three days for an independent coding check.', [
-      ['Change the problem', '/studio/change/' + row.slug], ['Review your five milestones', '/studio/master'], ['Practice ' + row.problemTitle, '/problems/' + row.slug]]],
+function Overview({ row:focus, queue, next, selected }) {
+  const due = queue.filter(item => item.dueNow).length;
+  const target = selected ? focus.nextPath : next?.url || '/studio/master';
+  const action = selected ? 'Continue this problem' : next?.label || 'View progress';
+  const title = selected || next ? focus.problemTitle : 'Review your progress';
+  const links = [
+    [Brain, 'Visual walkthrough', 'Watch one decision at a time.', focus.path],
+    [ScanSearch, 'Find a bug', 'Test your draft on extra inputs.', '/studio/break/' + focus.slug],
+    [GraduationCap, 'Try a variation', 'Apply the same idea to a changed requirement.', '/studio/change/' + focus.slug],
   ];
   return <>
-    {(due.length > 0 || ready.length > 0) && <div className="panel flex flex-wrap items-center gap-4">
-      <h2>Ready today</h2>
-      {due.length > 0 && <Link className="link" to={'/studio/review/' + due[0].slug}>{due.length} review{due.length === 1 ? '' : 's'} due →</Link>}
-      {ready.map(r => <Link className="link" to={'/studio/change/' + r.slug} key={r.slug}>{r.problemTitle} mastery check →</Link>)}
-    </div>}
-    <div className="grid gap-4 lg:grid-cols-3">
-      {cards.map(([title, Icon, description, links], i) => <article key={title} className="panel flex flex-col gap-4">
-        <div className="flex items-center justify-between"><Icon size={28} className={['text-cyan-300','text-amber-300','text-violet-300'][i]} /><span className="font-mono text-slate-500">0{i+1}</span></div>
-        <h2>{title}</h2>
-        <p className="muted mb-2 grow">{description}</p>
-        <div className="divide-y divide-slate-800">{links.map(([text, path]) => <Link className="flex items-center justify-between gap-3 py-3 text-sm font-semibold text-slate-200 hover:text-cyan-200" key={text} to={path}>{text}<ArrowRight size={16} /></Link>)}</div>
-      </article>)}
-    </div>
+    <article className="panel space-y-3">
+      <p className="eyebrow">Recommended next</p>
+      <h2>{title}</h2>
+      <p className="muted">{selected ? 'Pick up the next unfinished step for this problem.' : next?.reason || 'Revisit the exercises you have mastered.'}</p>
+      <Link className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-cyan-300 px-4 font-bold text-slate-950" to={target}>{action}<ArrowRight size={16}/></Link>
+      <div className="flex flex-wrap gap-5 border-t border-slate-800 pt-3 text-sm">
+        <Link className="link" to={due ? '/studio/review/' + queue.find(item=>item.dueNow).slug : '/studio/review/' + focus.slug}>
+          {due ? due + ' due for review' : 'Mistake history'} →
+        </Link>
+        <Link className="link" to="/studio/master">Mastery progress →</Link>
+      </div>
+    </article>
+    <details className="panel">
+      <summary className="font-semibold">More ways to practice · {focus.problemTitle}</summary>
+      <div className="mt-4 grid gap-3 md:grid-cols-3">
+        {links.map(([Icon,label,reason,path]) => <Link key={path} to={path} className="rounded-lg border border-slate-700 p-4 hover:border-violet-400">
+          <h3><Icon size={18}/>{label}</h3><p className="muted mt-2">{reason}</p>
+        </Link>)}
+      </div>
+      <div className="mt-5 flex flex-wrap gap-4 text-sm">
+        <Link className="link" to={'/problems/'+focus.slug}>Open editor</Link>
+        <Link className="link" to={'/studio/diagnose/'+focus.slug}>Diagnose code</Link>
+        <Link className="link" to="/studio/cost">Cost simulator</Link>
+        <Link className="link" to="/studio/lab">Real-world DSA lab</Link>
+      </div>
+    </details>
   </>;
 }
 
@@ -141,7 +154,8 @@ export default function Studio() {
   const rows = progressRows();
   const data = loadStudio();
   const queue = reviewQueue(data).filter(q => getLocalProblem(q.slug));
-  const selected = slug || (mode === 'review' && queue[0]?.slug) || 'binary-search';
+  const next = mode === 'overview' && !slug ? learningPlan(rows).queue[0] : null;
+  const selected = slug || next?.slug || (mode === 'review' && queue[0]?.slug) || 'binary-search';
   const choices = rows;
   const row = choices.find(r => r.slug === selected);
   useEffect(() => {
@@ -164,12 +178,12 @@ export default function Studio() {
   return <section className="studio space-y-5 pb-14">
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div>
-        {mode==='overview' ? <p className="eyebrow">Understand · Diagnose · Master</p> :
-          <Link className="text-sm text-cyan-200" to={path('overview')}>← All practice tools</Link>}
-        <h1 className="mt-1 text-3xl font-bold tracking-tight">Practice studio</h1>
+        {mode === 'learn' ? <Link className="text-sm text-cyan-200" to="/roadmap">← Learning roadmap</Link> :
+          mode!=='overview' && <Link className="text-sm text-cyan-200" to={path('overview')}>← Improve this problem</Link>}
+        <h1 className="mt-1 text-3xl font-bold tracking-tight">{mode === 'overview' ? 'Improve' : mode === 'learn' ? 'Visual lesson' : pages.find(([key]) => key === mode)[1]}</h1>
       </div>
       <div className="flex min-w-0 max-w-full flex-wrap items-end gap-3">
-        {mode!=='overview'&&<label className="w-full text-sm text-slate-300 sm:w-52">Practice tool
+        {!['overview','learn'].includes(mode)&&<label className="w-full text-sm text-slate-300 sm:w-52">Practice tool
           <select className="field mt-1" value={mode} onChange={e=>navigate(path(e.target.value))}>
             {pages.map(([name,title])=><option key={name} value={name}>{title}</option>)}
           </select>
@@ -182,7 +196,7 @@ export default function Studio() {
       </div>
     </header>
     {mode === 'learn' && <GuidedExample key={selected} row={row} />}
-    {mode === 'overview' && <Overview row={row} queue={queue} rows={rows} />}
+    {mode === 'overview' && <Overview row={row} queue={queue} next={next} selected={slug} />}
     {mode === 'master' && <Mastery rows={rows} />}
     {mode === 'review' && <Memory queue={queue} row={row} />}
     {mode === 'change' && <ChangePractice key={selected} row={row} />}

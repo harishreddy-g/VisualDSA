@@ -1,7 +1,6 @@
 import { learningPlan } from '../studio/plan';
-import { progressRows } from '../studio/progress';
+import { progressRows, reviewQueue } from '../studio/progress';
 import { Link } from 'react-router-dom';
-import { reviewQueue } from '../studio/progress';
 import { ArrowDownWideNarrow, ArrowRight, BookOpen, CalendarDays, CheckCircle2, Layers, MoveHorizontal, Search } from 'lucide-react';
 import { problemBank, allTracks as roadmapTracks } from '../data/problemBank';
 import { guidedLessons } from '../data/guidedLessons';
@@ -58,9 +57,8 @@ export default function HomePage() {
   else if (lesson) next = { label: readLessonProgress(lesson.id).started ? 'Resume lesson' : 'Start your first lesson', path: lesson.path };
   else if (nextProblem) next = { label: `Practice ${nextProblem.title}`, path: `/problems/${nextProblem.slug}` };
   const recommendation=learningPlan(progressRows()).queue[0];
-  if(recommendation&&recommendation.label!=='Learn & visualize'){
-    next={label:recommendation.label+' · '+problemBank.find(p=>p.slug===recommendation.slug)?.title,path:recommendation.url};
-  }
+  const suggested = recommendation && recommendation.label !== 'Learn & visualize' ? recommendation : null;
+  if (suggested) next = { label:suggested.label, path:suggested.url };
   const solvedCount = problemBank.filter(({ slug }) => solved.has(slug)).length;
   const activity = recentSolves(problemBank).slice(0, 3);
 
@@ -69,7 +67,7 @@ export default function HomePage() {
       <header className="practice-hero">
         <div className="hero-copy">
           <h1>Practice <span>algorithms</span></h1>
-          <p>Choose a problem, run your code, then submit to see what to improve.</p>
+          <p>Learn a pattern visually. Practice it in code. Improve with feedback on your solution.</p>
           <div className="hero-actions">
             <Link to="/problems" className="browse-button">Browse problems <ArrowRight /></Link>
             <Link to="/dashboard" className="solve-count">
@@ -83,7 +81,7 @@ export default function HomePage() {
               {solvedCount} of {problemBank.length} problems solved
             </Link>
           </div>
-          {due.length > 0 && <Link className="review-link" to={'/studio/review/' + due[0].slug}>{due.length} due for review →</Link>}
+          {due.length > 0 && suggested?.label !== 'Review' && <Link className="review-link" to={'/studio/review/' + due[0].slug}>{due.length} due for review →</Link>}
         </div>
         <SearchTree />
       </header>
@@ -91,9 +89,9 @@ export default function HomePage() {
       <div className="today-grid featured">
         <article className="today-card lesson-card">
           <div className="card-copy">
-            <p className="card-label"><BookOpen /> {lesson ? 'Guided lesson' : 'Continue learning'}</p>
-            <h2>{lesson?.title || nextProblem?.track || 'Practice complete'}</h2>
-            <p>{lesson?.description || 'Build on what you’ve learned with another practice problem.'}</p>
+            <p className="card-label"><BookOpen /> Your next step</p>
+            <h2>{problemBank.find(p => p.slug === suggested?.slug)?.title || lesson?.title || nextProblem?.title || 'Practice complete'}</h2>
+            <p>{suggested?.reason || lesson?.description || 'Build on what you’ve learned with another practice problem.'}</p>
             <Link to={next.path} className="card-action">{next.label} <ArrowRight /></Link>
           </div>
           <ArrayTiles />

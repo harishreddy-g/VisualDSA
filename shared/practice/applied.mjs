@@ -56,7 +56,6 @@ const examples = [
   [1, 2, 3],
   [2, 1, 0, 3, 1],
 ];
-const total = (xs) => xs.reduce((a, b) => a + b, 0);
 export function evaluateApplied(slug, nums, step) {
   if (
     !Array.isArray(nums) ||
@@ -67,25 +66,48 @@ export function evaluateApplied(slug, nums, step) {
     throw Error('Expected 1–12 integers from 0 to 31.');
   const { mode, score } = index.get(slug);
   const n = nums.length;
-  const get = (part) => {
-    const value = score(part);
-    step?.('Score this sequence', { sequence: part, score: value });
-    return value;
-  };
   const cuts = nums.slice(1).map((_, i) => i + 1);
   if (!mode) {
-    if (step)
-      cuts.forEach((i) =>
-        step('Preview the prefix', { prefix: nums.slice(0, i), score: score(nums.slice(0, i)) }),
-      );
-    return get(nums);
+    if (step) cuts.forEach(i => step('Preview the first ' + i + ' values',
+      {score:score(nums.slice(0,i))}, {left:0,right:i-1}));
+    const value = score(nums);
+    step?.('Score the full input', {score:value}, {left:0,right:n-1});
+    return value;
   }
-  if (mode === 'stream') return total(nums.map((_, i) => get(nums.slice(0, i + 1))));
-  if (mode === 'windows')
-    return total(nums.slice(Math.ceil(n / 2) - 1).map((_, i) => get(nums.slice(i, i + Math.ceil(n / 2)))));
-  if (mode === 'loss') return n === 1 ? 0 : Math.min(...nums.map((_, i) => get(nums.filter((_, j) => i !== j))));
-  if (mode === 'divide')
-    return n === 1 ? 0 : total(cuts.map((i) => Math.abs(get(nums.slice(0, i)) - get(nums.slice(i)))));
+  if (mode === 'stream' || mode === 'windows') {
+    let running = 0;
+    const width = mode === 'windows' ? Math.ceil(n/2) : 1;
+    for (let right = width-1; right < n; right++) {
+      const left = mode === 'windows' ? right-width+1 : 0;
+      const value = score(nums.slice(left,right+1));
+      running += value;
+      step?.('Include index ' + right, {score:value, total:running}, {left,right,
+        detail:'Score only the highlighted values. Add ' + value + ' to the previous total of ' + (running-value) + '.'});
+    }
+    return running;
+  }
+  if (mode === 'loss') {
+    if (n === 1) return 0;
+    let minimum = Infinity;
+    for (let removed=0; removed<n; removed++) {
+      const value = score(nums.filter((_,i) => i !== removed));
+      minimum = Math.min(minimum,value);
+      step?.('Omit index ' + removed, {score:value, minimum}, {left:0,right:n-1,removed,
+        detail:'Remove just the crossed-out value. Restore it before trying the next removal.'});
+    }
+    return minimum;
+  }
+  if (mode === 'divide') {
+    let running = 0;
+    for (const i of cuts) {
+      const a = score(nums.slice(0,i)), b = score(nums.slice(i));
+      step?.('Split before index ' + i, {score:a}, {left:0,right:i-1,detail:'Score the left side first. Each side starts at its own index zero.'});
+      running += Math.abs(a-b);
+      step?.('Compare both sides', {score:b,total:running}, {left:i,right:n-1,
+        detail:'The absolute difference between ' + a + ' and ' + b + ' adds ' + Math.abs(a-b) + ' to the total.'});
+    }
+    return running;
+  }
   const best = [0];
   let result = 0;
   for (let end = 1; end <= n; end++) {
@@ -100,10 +122,17 @@ export function evaluateApplied(slug, nums, step) {
         best[end] = Math.max(best[end], weighted);
       }
       step?.('Consider indices ' + start + ' through ' + (end - 1), {
-        part: nums.slice(start, end),
         score: value,
         ...(mode !== 'intervals' && { best }),
         ...(mode !== 'bundles' && { result }),
+      }, {
+        left:start, right:end-1,
+        detail:mode === 'intervals'
+          ? (value % 3 === 0 ? 'This score is divisible by three. Count this interval.' : 'Skip this interval. Its score leaves a remainder of ' + value%3 + '.')
+          : mode === 'bundles'
+            ? 'Combine the earlier cost of ' + best[start] + ' with the new batch fee of 3 and its score of ' + value + '. Keep the cheapest way to cover ' + end + ' items.'
+            : start ? 'Pair this weighted score of ' + value*(end-start) + ' with the best single segment before index ' + start + ', worth ' + best[start] + '.'
+            : 'This segment begins at zero, leaving no room for an earlier segment. Save its weighted score as a candidate for later.',
       });
     }
   }
@@ -174,6 +203,15 @@ function explain(slug, nums) {
 }
 
 export const appliedPractice = [];
+// Keep the compact exploratory oracle separate from online grading. In counting
+// exercises even the largest answer must fit the native signed int signature.
+export function gradingLimit(key, track, mode) {
+  if (mode) return 12;
+  if (key === 'jump-ways') return 32;
+  if (track === 'Recursion & Backtracking') return 20;
+  if (key === 'wait-time') return 10000;
+  return 20000;
+}
 export const appliedTracks = Object.keys(metrics).map((track) => ({
   id: track.toLowerCase().replace(/[^a-z]+/g, '-'),
   title: track,
@@ -185,6 +223,7 @@ for (const [level, [mode, label, task, tip]] of tasks.entries()) {
   for (const [track, items] of Object.entries(metrics)) {
     for (const [key, name, rule, hint, score] of items) {
       const slug = mode ? mode + '-' + key : key;
+      const maxLength = gradingLimit(key,track,mode);
       const functionName = slug.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
       index.set(slug, { mode, score });
       appliedTracks.find((t) => t.title === track).problemSlugs.push(slug);
@@ -196,7 +235,7 @@ for (const [level, [mode, label, task, tip]] of tasks.entries()) {
         track,
         functionName,
         parameters: ['nums'],
-        applied: true,
+        applied: true, mode, maxLength,
         baseSlug: key,
         pattern: name,
         title: mode ? name + ' · ' + label : name,
@@ -207,13 +246,12 @@ for (const [level, [mode, label, task, tip]] of tasks.entries()) {
               ? 'Medium'
               : 'Easy',
         tags: [track, ...(level >= 6 ? ['Dynamic Programming'] : level === 3 ? ['Sliding Window'] : [])],
-        description:
-          task +
-          ' ' +
-          (rule.startsWith('the ') ? 'A sequence scores ' + rule : rule + '. This value is the score') +
-          '. Evaluate each piece independently, indexing it from zero.',
-        constraints: ['1 ≤ nums.length ≤ 12', '0 ≤ nums[i] ≤ 31, integers only'],
-        hints: [hint, tip],
+        description: mode
+          ? task + ' ' + (rule.startsWith('the ') ? 'A sequence scores ' + rule : rule + '. This value is the score') +
+            '. Evaluate each piece independently, indexing it from zero.'
+          : (rule.startsWith('the ') ? 'Given nums, return ' + rule : rule) + '.',
+        constraints: ['1 ≤ nums.length ≤ ' + maxLength, '0 ≤ nums[i] ≤ 31, integers only'],
+        hints: mode ? [hint, tip] : [hint],
         order: 300 + appliedPractice.length,
         publicCases,
         examples: publicCases.map(({ input, expected }, i) => ({

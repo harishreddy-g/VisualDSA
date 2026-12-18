@@ -158,7 +158,7 @@ function Inspect({ attempt, problem, isBreak }) {
   </>;
 }
 
-export default function SubmissionHelp({ problem, attempt, changed, ask, edit, analyze }) {
+export default function SubmissionHelp({ problem, attempt, changed, ask, edit, analyze, openLab }) {
   const [mode, setMode] = useState('');
   const panel = useRef(null);
   useEffect(() => {
@@ -166,6 +166,7 @@ export default function SubmissionHelp({ problem, attempt, changed, ask, edit, a
   }, [attempt]);
   const success = attempt.status === 'Accepted';
   const compile = attempt.status === 'Compile Error';
+  const primary = 'inline-flex min-h-11 items-center gap-2 rounded-lg bg-cyan-300 px-4 text-sm font-bold text-slate-950 hover:bg-cyan-200';
   const cost = costSuggestion(attempt.code, problem.slug);
   const titles = { diagnose: success ? 'Replay solution' : 'Diagnose my submission', break: 'Break my algorithm', cost: 'Simulate cost' };
   const action = 'inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-700 px-3 text-sm font-medium text-slate-100 hover:border-cyan-400';
@@ -174,25 +175,32 @@ export default function SubmissionHelp({ problem, attempt, changed, ask, edit, a
     {changed && <p className="text-xs text-amber-200">Feedback is for your last submission. Submit again to check your edits.</p>}
     {attempt.diagnostic && <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-all text-xs text-rose-300">{attempt.diagnostic}</pre>}
     {attempt.failure && <p className="break-all font-mono text-xs text-slate-300">Input {show(attempt.failure.input)} · Expected {show(attempt.failure.expected)} · Got {attempt.failure.error || show(attempt.failure.actual)}</p>}
-    <div className="flex flex-wrap gap-2">
-      {success
-        ? <button className={action+' bg-cyan-400/10'} onClick={()=>setMode('cost')}><Activity size={16}/>Simulate cost</button>
-        : <button className={action+' bg-cyan-400/10'} onClick={()=>setMode('diagnose')}><ScanSearch size={16}/>Diagnose</button>}
-      {!compile && !success && <button className={action} onClick={()=>setMode('break')}><Bug size={16}/>Break my algorithm</button>}
-      {success && getLocalProblem(problem.slug) && <Link className={action} to={'/studio/change/'+problem.slug}>Try a variation →</Link>}
-      <button className={action} onClick={()=>ask(success?'How could I improve this solution?':'Help me debug this submission with a small example.')}><Sparkles size={16}/>Ask AI</button>
+    <p className="text-xs leading-5 text-slate-300">{compile
+      ? 'Check the compiler message, then edit and run again.'
+      : success ? 'Compare revisions in the practice lab or measure the cost of this solution.'
+      : 'Break my algorithm looks for a small failing example. You can replay it step by step.'}</p>
+    <div className="flex flex-wrap items-center gap-2">
+      {compile ? <button className={primary} onClick={edit}>Fix my code</button>
+        : success ? <>
+          {openLab && <button className={primary} onClick={openLab}>Improve my solution</button>}
+          <button className={action} onClick={()=>setMode('cost')}><Activity size={16}/>Simulate cost</button>
+        </> : <>
+          <button className={primary} onClick={()=>setMode('break')}><Bug size={16}/>Find why my code failed</button>
+          <button className={action} onClick={edit}>Back to code</button>
+        </>}
     </div>
-    <p className="text-xs leading-5 text-slate-400">{success
-      ? 'Measure your code on real inputs, or try a changed requirement.'
-      : compile ? 'Fix the compiler error before running more checks.'
-      : 'Diagnose replays a case. Break my algorithm searches for inputs that expose a bug.'}</p>
-    <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-cyan-200">
-      {!success && <button onClick={edit}>Back to code</button>}
-      {!success && !compile && <button onClick={()=>setMode('cost')}>Simulate cost</button>}
-      {success && <button onClick={()=>setMode('diagnose')}>Replay solution</button>}
-      {success && <button onClick={()=>setMode('break')}>Break my algorithm</button>}
-      {success && <Link to="/career">My next steps →</Link>}
-    </div>
+    <details>
+      <summary className="cursor-pointer text-sm font-medium text-cyan-200">More feedback options</summary>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button className={action} onClick={()=>setMode('diagnose')}><ScanSearch size={16}/>{compile ? 'Inspect compiler error' : success ? 'Replay solution' : 'Diagnose'}</button>
+        {!compile && !success && openLab && <button className={action} onClick={openLab}>Practice lab</button>}
+        {!compile && !success && <button className={action} onClick={()=>setMode('cost')}>Simulate cost</button>}
+        {success && <button className={action} onClick={()=>setMode('break')}>Break my algorithm</button>}
+        {success && getLocalProblem(problem.slug) && <Link className={action} to={'/studio/change/'+problem.slug}>Try a variation →</Link>}
+        {success && <Link className={action} to="/studio">My next step →</Link>}
+        <button className={action} onClick={()=>ask(success?'How could I improve this solution?':'Help me debug this submission with a small example.')}><Sparkles size={16}/>Ask AI</button>
+      </div>
+    </details>
     {mode && <ResultDialog title={titles[mode]} close={() => setMode('')}>
       {mode === 'cost' ? <>
         <p>{problem.title} · {attempt.language} · {attempt.status}</p>
